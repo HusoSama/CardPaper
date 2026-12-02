@@ -14,10 +14,12 @@ jobs:
     steps:
       - name: Install test dependencies
         run: pacman -Syu --noconfirm --needed git nodejs quickshell qt6-imageformats
+
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
           fetch-depth: 2
+
       - name: Check version, shell scripts and package metadata
         run: |
           set -eu
@@ -25,11 +27,17 @@ jobs:
           bash -n packaging/PKGBUILD
           test "$(cat VERSION)" = "$(sed -n 's/^pkgver=//p' packaging/PKGBUILD | tr '_' '-')"
           git -c safe.directory="$GITHUB_WORKSPACE" diff --check HEAD^ HEAD
-          cd packaging
+          pkgdir=$(mktemp -d)
+          trap 'rm -rf "$pkgdir"' EXIT
+          cp packaging/PKGBUILD "$pkgdir/"
+          chown -R nobody "$pkgdir"
+          cd "$pkgdir"
           runuser -u nobody -- makepkg --printsrcinfo
+
       - name: Test config, backend parsing and installation
         run: |
           node tests/unit.test.cjs
           tests/install.sh
+
       - name: Run the QML runtime tests without a compositor
         run: tests/runtime.sh
