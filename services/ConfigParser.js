@@ -10,7 +10,7 @@ function parseValue(value) {
 }
 
 function parse(content) {
-  const config = {};
+  const config = Object.create(null);
   const lines = content.split("\n");
 
   let section = null;
@@ -26,7 +26,7 @@ function parse(content) {
     // Yeni ayar kategorisi
     if (line.endsWith("{")) {
       section = line.slice(0, -1).trim();
-      config[section] = {};
+      if (!config[section]) config[section] = Object.create(null);
       continue;
     }
 
@@ -46,7 +46,75 @@ function parse(content) {
     const key = line.slice(0, separator).trim();
     const value = line.slice(separator + 1).trim();
 
-    config[section][key] = parseValue(value);
+    config[section][key] = section === "general" && key === "wallpaper_path" ? value : parseValue(value);
+  }
+
+  return config;
+}
+
+// Defaults used when the file is absent or a setting is invalid.
+const defaults = {
+  general: {
+    wallpaper_path: "~/Pictures/Wallpaper",
+    recursive_scan: true,
+    live_preview: true,
+    loop: true,
+  },
+  appearance: { overlay_height: 60 },
+  cards: {
+    width: 240,
+    height: 360,
+    spacing: 60,
+    border_radius: 16,
+    rotation: 8,
+    selected_scale: 1.2,
+    visible_count: 5,
+  },
+  animations: { enabled: true, duration: 250 },
+  controls: { scroll_delay: 250 },
+  backend: { transition_type: "fade", transition_duration: 350 },
+};
+
+const ranges = {
+  appearance: { overlay_height: [1, 100] },
+  cards: {
+    width: [1, 8192],
+    height: [1, 8192],
+    spacing: [0, 2147483647],
+    border_radius: [0, 2147483647],
+    rotation: [-360, 360],
+    selected_scale: [0.01, 100],
+    visible_count: [1, 2147483647],
+  },
+  animations: { duration: [0, 2147483647] },
+  controls: { scroll_delay: [0, 2147483647] },
+  backend: { transition_duration: [0, 2147483647] },
+};
+
+const transitions = [
+  "none", "simple", "fade", "left", "right", "top", "bottom", "wipe",
+  "wave", "grow", "center", "any", "outer", "random",
+];
+
+function validate(config) {
+  for (const [section, settings] of Object.entries(defaults)) {
+    if (!config[section]) config[section] = {};
+    for (const [key, fallback] of Object.entries(settings)) {
+      const value = config[section][key];
+      let valid = typeof value === typeof fallback;
+
+      if (valid && typeof fallback === "number") {
+        const [minimum, maximum] = ranges[section][key];
+        const acceptsFraction = key === "overlay_height" || key === "rotation" || key === "selected_scale";
+        valid = value >= minimum && value <= maximum && (acceptsFraction || Number.isInteger(value));
+      } else if (valid && key === "transition_type") {
+        valid = transitions.includes(value);
+      }
+
+      if (!valid) {
+        config[section][key] = fallback;
+      }
+    }
   }
 
   return config;

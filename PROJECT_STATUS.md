@@ -1,7 +1,7 @@
 # CardPaper — Proje Durumu ve Yol Haritası
 
 **Son güncelleme:** 2 Aralık 2026  
-**Durum:** Çalışan prototip / MVP geliştirme aşaması
+**Durum:** v0.1.0 kararlılık çalışması sürüyor
 
 ## 1. Projenin amacı
 
@@ -119,13 +119,14 @@ general {
     wallpaper_path = ~/Pictures/Wallpaper
     recursive_scan = true
     live_preview = true
-    loop = true
+    loop = false
 }
 appearance {
     overlay_height = 60
     background_opacity = 0.0
     blur_enabled = true
     blur_size = 6
+    blur_fade = 20
 }
 cards {
     width = 240
@@ -150,23 +151,23 @@ backend {
 }
 ```
 
-**Henüz işlevsel olmayan ayarlar:** `background_opacity`, `blur_enabled`, `blur_size`, `provider`. Blur şu anda Hyprland üzerinden yönetiliyor. Animasyon ve backend geçiş süreleri milisaniye cinsinden; backend değeri awww için saniyeye çevriliyor.
+**Henüz işlevsel olmayan ayarlar:** `background_opacity`, `blur_enabled`, `blur_size`, `blur_fade`, `provider`. Blur şu anda Hyprland üzerinden yönetiliyor. Eksik ya da geçersiz etkin ayarlar kod içindeki varsayılanlara döner. Dosya yoksa döngü açık, animasyon ve kaydırma gecikmesi 250 ms olur. Animasyon ve backend geçiş süreleri milisaniye cinsinden; backend değeri awww için saniyeye çevriliyor.
 
 ## 7. Yol haritası
 
 ### Aşama 1 — Kararlılık (öncelikli)
-- [ ] Son önerilen `failed` signal bağlantısını ekle ve test et; kapanış komutu başarısız olursa kontrolleri yeniden aç.
-- [ ] `awww query` başarısız olduğunda uygulamanın kilitlenmesini önle; güvenli çıkış sağla.
-- [ ] awww kurulu değilse veya daemon çalışmıyorsa hata yönetimi.
-- [ ] Boş, geçersiz veya erişilemeyen wallpaper klasörlerini yönet.
-- [ ] Tarama sırasında config değişirse yeniden tarama isteğini kaybetme.
-- [ ] Wallpaper listesi değiştiğinde seçili indeksi güvenli şekilde güncelle.
-- [ ] Config değerlerini doğrula ve varsayılanları merkezileştir.
+- [x] Mevcut `failed` bağlantısını kaynakta doğrula ve başarısız onaydan sonra kontrollerin yeniden açılmasını test et.
+- [x] `awww query` başarısız olduğunda uygulamanın kilitlenmesini önle; güvenli çıkış sağla.
+- [x] awww kurulu değilse veya daemon çalışmıyorsa hata yönetimi.
+- [x] Boş, geçersiz veya erişilemeyen wallpaper klasörlerini yönet.
+- [x] Tarama sırasında config değişirse yeniden tarama isteğini kaybetme.
+- [x] Wallpaper listesi değiştiğinde seçili indeksi güvenli şekilde güncelle.
+- [x] Config değerlerini doğrula ve varsayılanları merkezileştir.
 - [ ] Qt / noctalia-qs sürüm uyumsuzluğunu çöz.
 
 ### Aşama 2 — Performans ve görünüm
-- [ ] Yalnızca görünür ve yakın kartları oluşturarak büyük wallpaper koleksiyonlarında kaynak tüketimini azalt.
-- [ ] `visible_count` çift sayı olduğunda fazla kart gösterilmesini düzelt.
+- [x] Görsel ve maske bileşenlerini yalnızca görünür kartlar ve her iki yandaki bir komşu için yükle. Liste, her dosya için hafif bir Loader tutar.
+- [x] Çift `visible_count` değerinde görünür kart sayısını sınırla. Ek kart sağ tarafta gösterilir.
 - [ ] Döngü geçişinde kartın carousel'in ortasından geçmesi sorununu iyileştir.
 - [ ] Animasyon tamamlanmasını cooldown süresinden bağımsız, güvenilir biçimde yönet.
 - [ ] Background opacity ve blur ayarlarını işlevsel hale getir (compositor kısıtlarını dikkate al).
@@ -181,7 +182,7 @@ backend {
 
 ### Aşama 4 — İlk açık kaynak sürüm
 - [ ] Kurulum ve kaldırma scriptleri.
-- [ ] README: bağımlılıklar, kurulum, kullanım, config ve ekran görüntüleri.
+- [ ] README: bağımlılıklar, kaynak koddan çalıştırma, kullanım ve config eklendi. Kurulum akışı ve ekran görüntüleri bekliyor.
 - [ ] LICENSE içeriğini doğrula (MIT önerildi, nihai seçim doğrulanmadı).
 - [ ] Temiz sistemde kurulum ve temel kullanım testleri.
 - [ ] GitHub reposunu yayımla, sürüm etiketi ve changelog oluştur.
@@ -208,22 +209,25 @@ Temel regresyon testleri:
 - [x] Enter ile onaylama, Escape ile geri yükleme.
 - [x] `live_preview = false` ile yalnızca onayda değiştirme.
 - [x] `loop = true` ve `loop = false` davranışları.
-- [ ] Backend hatası ve daemon kapalıyken davranış.
+- [x] Ekransız Quickshell ve sahte awww ile başarısız onay, kapalı daemon, görselsiz sorgu, sorgu zaman aşımı, eksik çalıştırılabilir dosya ve son isteğin öncelikli uygulanması.
+- [x] Geciktirilmiş tarama sırasında config değişikliği, seçimin yeni listeye uyarlanması ve boş veya bulunamayan dizin.
+- [x] Ekransız ortamda 100 giriş ve `visible_count = 4` ile 4 görünür kart, 6 yüklü kart.
+- [x] Config ayrıştırma ve geçersiz değerler için varsayılanlar (Node.js).
 - [ ] Çoklu monitör ve büyük koleksiyon testleri.
 
 ## 9. Bilinen sınırlamalar ve ortam notları
 
 - Mevcut wallpaper sorgusu yalnızca ilk eşleşen monitörün görsel yolunu kaydediyor. Çoklu monitörde doğru geri yükleme garanti edilmiyor.
-- Başlangıç sorgusu başarısız olursa mevcut initialization kontrolü navigasyonu engelleyebilir.
+- Başlangıç görseli bilinmiyorsa canlı önizleme devre dışı kalır. Seçim Enter ile uygulanabilir ve Escape değişiklik yapmadan çıkar.
 - Backend kuyruğu tüm ara istekleri değil, yalnızca en son bekleyen isteği saklıyor. Bu canlı önizleme için bilinçli bir tasarım tercihidir.
 - Noctalia wallpaper modülü geliştirme ortamında devre dışı bırakıldı; diğer Noctalia bileşenleri kullanılmaya devam ediyor.
 - awww daemon geliştirme sırasında elle başlatıldı; otomatik başlangıç henüz yapılandırılmadı.
 - Hyprland blur kuralı yerel config'e eklendi; otomatik kurulum henüz yok.
 - noctalia-qs, Qt 6.11.2 ile derlenmişken sistem Qt 6.12.1'e güncellendi. Yeniden derleme gerektiren uyumsuzluk uyarısı çözülmedi.
-- Bu belge geliştirme konuşmalarındaki kod ve kullanıcının test sonuçlarına dayanır; yerel repo doğrudan incelenmedi. Son önerilen hata yönetimi kodunun uygulanıp uygulanmadığı henüz doğrulanmadı.
+- Kaynak kodun tamamı 2 Aralık 2026 tarihinde incelendi. Hyprland overlay ve blur davranışı önceki yerel testlere dayanıyor. Bu turdaki testler ekransız yürütüldü. LICENSE dosyası boş, lisans seçimi bekliyor.
 
 ## 10. MVP hedefi
 
 İlk yayımlanabilir sürümün amacı, Hyprland üzerinde tek monitörle güvenilir biçimde çalışan, kolay kurulan, config üzerinden özelleştirilebilen bir wallpaper seçicisi sunmaktır. Çoklu monitör ve ek backend'lerin ilk sürüme dahil edilmesi zorunlu değildir; bu önceliklendirme öneridir.
 
-**Sıradaki adım:** Backend hata yönetimini tamamlamak ve başarısız wallpaper sorgusu durumunda güvenli çıkış sağlamak. Ardından global keybind ve kurulum hazırlıklarına geçmek.
+**Sıradaki adım:** Qt ile eşleşen noctalia-qs derlemesiyle Hyprland oturumunda çalışma zamanı regresyonlarını doğrulamak. Performans çalışması ekransız testlerle ilerleyebilir.

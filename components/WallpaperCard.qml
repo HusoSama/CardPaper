@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Effects
 
@@ -40,7 +42,7 @@ Rectangle {
         cache: true
         fillMode: Image.PreserveAspectCrop
         layer.enabled: true
-        source: card.imagePath ? "file://" + card.imagePath : ""
+        source: card.imagePath ? "file://" + card.imagePath.split("/").map(encodeURIComponent).join("/") : ""
         sourceSize.height: card.cardHeight * 2
         sourceSize.width: card.cardWidth * 2
 

@@ -1,12 +1,11 @@
 import QtQuick
-import Quickshell
 import Quickshell.Io
 import "ConfigParser.js" as Parser
 
 Item {
     id: root
 
-    property var config: ({})
+    property var config: Parser.validate({})
 
     FileView {
         id: configFile
@@ -15,9 +14,6 @@ Item {
         watchChanges: true
 
         onFileChanged: reload()
-        onLoaded: {
-            root.config = Parser.parse(text());
-            console.log(JSON.stringify(root.config, null, 2));
-        }
+        onLoaded: root.config = Parser.validate(Parser.parse(text()))
     }
 }

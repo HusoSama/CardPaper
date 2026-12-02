@@ -27,7 +27,7 @@ ShellRoot {
         WlrLayershell.namespace: "cardpaper"
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
-        implicitHeight: screen.height * ((settings.config.appearance?.overlay_height ?? 60) / 100)
+        implicitHeight: screen.height * (settings.config.appearance.overlay_height / 100)
 
         anchors {
             left: true
@@ -42,6 +42,7 @@ ShellRoot {
 
             anchors.fill: parent
             config: settings.config
+            queryComplete: wallpaperService.queryComplete
             originalWallpaper: wallpaperService.originalWallpaper
             wallpapers: wallpaperService.wallpapers
 
@@ -52,7 +53,7 @@ ShellRoot {
                 wallpaperService.confirmWallpaper(path);
             }
             onWallpaperSelected: path => {
-                if (settings.config.general?.live_preview ?? true) {
+                if (settings.config.general.live_preview) {
                     wallpaperService.setWallpaper(path);
                 }
             }

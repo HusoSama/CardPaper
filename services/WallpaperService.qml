@@ -2,14 +2,17 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "../backends"
+import "ConfigParser.js" as Settings
 
 Item {
     id: root
 
+    readonly property bool queryComplete: backend.queryComplete
+    property int scanRevision: 0
     property var config: ({})
     readonly property string originalWallpaper: backend.originalWallpaper
-    property bool recursiveScan: config.general?.recursive_scan ?? true
-    property string wallpaperPath: config.general?.wallpaper_path ?? "~/Pictures/Wallpaper"
+    property bool recursiveScan: config.general?.recursive_scan ?? Settings.defaults.general.recursive_scan
+    property string wallpaperPath: config.general?.wallpaper_path ?? Settings.defaults.general.wallpaper_path
     property var wallpapers: []
 
     signal failed(string message)
@@ -21,50 +24,77 @@ Item {
     function restoreWallpaper() {
         backend.restoreWallpaper();
     }
+    function requestScan() {
+        scanRevision++;
+        Qt.callLater(scan);
+    }
     function scan() {
         if (scanner.running)
             return;
 
+        if (!wallpaperPath.trim()) {
+            wallpapers = [];
+            return;
+        }
+
         const path = wallpaperPath.replace(/^~(?=\/|$)/, Quickshell.env("HOME"));
 
-        const args = ["find", path];
+        const directory = path.startsWith("/") ? path : Quickshell.workingDirectory + "/" + path;
+        const args = ["/bin/sh", "-c", 'if [ ! -d "$1" ]; then printf "Not a wallpaper directory: %s\\n" "$1" >&2; exit 1; fi; exec find -H "$@"', "find", directory];
 
         if (!recursiveScan) {
             args.push("-maxdepth", "1");
         }
 
-        args.push("-type", "f", "(", "-iname", "*.jpg", "-o", "-iname", "*.jpeg", "-o", "-iname", "*.png", "-o", "-iname", "*.webp", ")");
+        args.push("-type", "f", "(", "-iname", "*.jpg", "-o", "-iname", "*.jpeg", "-o", "-iname", "*.png", "-o", "-iname", "*.webp", ")", "-print0");
 
+        scanner.revision = scanRevision;
         scanner.command = args;
         scanner.running = true;
     }
     function setWallpaper(path) {
-        backend.setWallpaper(path);
+        if (backend.canPreview)
+            backend.setWallpaper(path);
     }
 
-    Component.onCompleted: scan()
-    onRecursiveScanChanged: scan()
-    onWallpaperPathChanged: scan()
+    Component.onCompleted: requestScan()
+    onRecursiveScanChanged: requestScan()
+    onWallpaperPathChanged: requestScan()
 
     AwwwBackend {
         id: backend
 
-        transitionDuration: (root.config.backend?.transition_duration ?? 350) / 1000
-        transitionType: root.config.backend?.transition_type ?? "fade"
+        transitionDuration: (root.config.backend?.transition_duration ?? Settings.defaults.backend.transition_duration) / 1000
+        transitionType: root.config.backend?.transition_type ?? Settings.defaults.backend.transition_type
 
-        Component.onCompleted: backend.getCurrentWallpaper()
         onFailed: message => root.failed(message)
         onFinished: root.finished()
     }
     Process {
         id: scanner
 
-        stdout: StdioCollector {
-            onStreamFinished: {
-                root.wallpapers = text.split("\n").filter(path => path.length > 0).sort();
+        property int revision: 0
 
-                console.log("Wallpapers found:", root.wallpapers.length);
+        stdout: StdioCollector {
+            id: scanOutput
+        }
+        stderr: StdioCollector {
+            id: scanError
+        }
+
+        onExited: (exitCode, exitStatus) => {
+            if (revision !== root.scanRevision) {
+                root.scan();
+                return;
             }
+
+            if (exitCode !== 0 || exitStatus !== 0) {
+                root.wallpapers = [];
+                console.error("[CardPaper]", scanError.text.trim() || "Wallpaper scan failed");
+                return;
+            }
+
+            root.wallpapers = scanOutput.text.split("\x00").filter(path => path.length > 0).sort();
         }
     }
 }

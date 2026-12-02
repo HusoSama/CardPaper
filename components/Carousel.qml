@@ -1,22 +1,26 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
+import "../services/ConfigParser.js" as Settings
 
 Item {
     id: carousel
 
-    property int animationDuration: (config.animations?.enabled ?? true) ? (config.animations?.duration ?? 250) : 0
-    property int cardHeight: config.cards?.height ?? 360
-    property int cardRadius: config.cards?.border_radius ?? 16
-    property real cardRotation: config.cards?.rotation ?? 8
-    property int cardSpacing: config.cards?.spacing ?? 60
-    property int cardWidth: config.cards?.width ?? 240
+    property int animationDuration: (config.animations?.enabled ?? Settings.defaults.animations.enabled) ? (config.animations?.duration ?? Settings.defaults.animations.duration) : 0
+    property int cardHeight: config.cards?.height ?? Settings.defaults.cards.height
+    property int cardRadius: config.cards?.border_radius ?? Settings.defaults.cards.border_radius
+    property real cardRotation: config.cards?.rotation ?? Settings.defaults.cards.rotation
+    property int cardSpacing: config.cards?.spacing ?? Settings.defaults.cards.spacing
+    property int cardWidth: config.cards?.width ?? Settings.defaults.cards.width
     property bool closing: false
     property var config: ({})
-    property bool initialized: false
+    property bool queryComplete: false
+    property string selectedPath: ""
     property string originalWallpaper: ""
-    property int scrollDelay: config.controls?.scroll_delay ?? 250
+    property int scrollDelay: config.controls?.scroll_delay ?? Settings.defaults.controls.scroll_delay
     property int selectedIndex: 0
-    property real selectedScale: config.cards?.selected_scale ?? 1.2
-    property int visibleCount: config.cards?.visible_count ?? 5
+    property real selectedScale: config.cards?.selected_scale ?? Settings.defaults.cards.selected_scale
+    property int visibleCount: config.cards?.visible_count ?? Settings.defaults.cards.visible_count
     property var wallpapers: []
 
     signal cancelled
@@ -24,18 +28,18 @@ Item {
     signal wallpaperSelected(string path)
 
     function cancelSelection() {
-        if (closing || !initialized)
+        if (closing)
             return;
 
         closing = true;
         cancelled();
     }
     function confirmSelection() {
-        if (closing || !initialized || wallpapers.length === 0)
+        if (closing || !queryComplete || !selectedPath)
             return;
 
         closing = true;
-        confirmed(wallpapers[selectedIndex]);
+        confirmed(selectedPath);
     }
     function getOffset(index) {
         const count = wallpapers.length;
@@ -45,7 +49,7 @@ Item {
 
         let offset = index - selectedIndex;
 
-        if (config.general?.loop ?? true) {
+        if (config.general?.loop ?? Settings.defaults.general.loop) {
             if (offset > count / 2) {
                 offset -= count;
             } else if (offset < -count / 2) {
@@ -55,23 +59,17 @@ Item {
 
         return offset;
     }
-    function initializeSelection() {
-        if (initialized || wallpapers.length === 0 || !originalWallpaper)
-            return;
-
-        const index = wallpapers.indexOf(originalWallpaper);
-
-        if (index !== -1) {
-            selectedIndex = index;
-        }
-
-        initialized = true;
+    function updateSelection() {
+        const path = selectedPath || originalWallpaper;
+        const index = wallpapers.indexOf(path);
+        selectedIndex = index >= 0 ? index : Math.max(0, Math.min(selectedIndex, wallpapers.length - 1));
+        selectedPath = queryComplete && wallpapers.length > 0 ? wallpapers[selectedIndex] : "";
     }
     function next() {
         if (wallpapers.length === 0)
             return;
 
-        if (!(config.general?.loop ?? true) && selectedIndex === wallpapers.length - 1)
+        if (!(config.general?.loop ?? Settings.defaults.general.loop) && selectedIndex === wallpapers.length - 1)
             return;
 
         selectCard((selectedIndex + 1) % wallpapers.length);
@@ -80,13 +78,13 @@ Item {
         if (wallpapers.length === 0)
             return;
 
-        if (!(config.general?.loop ?? true) && selectedIndex === 0)
+        if (!(config.general?.loop ?? Settings.defaults.general.loop) && selectedIndex === 0)
             return;
 
         selectCard((selectedIndex - 1 + wallpapers.length) % wallpapers.length);
     }
     function selectCard(index) {
-        if (closing || !initialized)
+        if (closing || !queryComplete)
             return;
         if (wallpapers.length === 0)
             return;
@@ -99,7 +97,8 @@ Item {
 
         selectedIndex = index;
 
-        wallpaperSelected(wallpapers[selectedIndex]);
+        selectedPath = wallpapers[selectedIndex];
+        wallpaperSelected(selectedPath);
 
         navigationCooldown.start();
     }
@@ -108,12 +107,12 @@ Item {
 
     Component.onCompleted: forceActiveFocus()
     Keys.onEnterPressed: confirmSelection()
-    Keys.onEscapePressed: cancelled()
+    Keys.onEscapePressed: cancelSelection()
     Keys.onLeftPressed: previous()
     Keys.onReturnPressed: confirmSelection()
     Keys.onRightPressed: next()
-    onOriginalWallpaperChanged: initializeSelection()
-    onWallpapersChanged: initializeSelection()
+    onQueryCompleteChanged: updateSelection()
+    onWallpapersChanged: updateSelection()
 
     Timer {
         id: navigationCooldown
@@ -154,22 +153,22 @@ Item {
     Repeater {
         model: carousel.wallpapers
 
-        delegate: WallpaperCard {
+        delegate: Loader {
+            id: slot
+
             required property int index
             required property string modelData
-            property int offset: carousel.getOffset(index)
+            readonly property int offset: carousel.getOffset(index)
+            readonly property int leftCount: Math.floor((carousel.visibleCount - 1) / 2)
+            readonly property int rightCount: Math.floor(carousel.visibleCount / 2)
 
-            animationDuration: carousel.animationDuration
-            cardHeight: carousel.cardHeight
-            cardRadius: carousel.cardRadius
-            cardRotation: Math.sign(offset) * carousel.cardRotation
-            cardWidth: carousel.cardWidth
-            imagePath: modelData
-            selected: offset === 0
-            selectedScale: carousel.selectedScale
-            visible: Math.abs(offset) <= Math.floor(carousel.visibleCount / 2)
+            active: offset >= -leftCount - 1 && offset <= rightCount + 1
+            visible: offset >= -leftCount && offset <= rightCount
+            width: carousel.cardWidth
+            height: carousel.cardHeight
             x: (carousel.width - width) / 2 + offset * (width + carousel.cardSpacing)
             y: (carousel.height - height) / 2
+            z: offset === 0 ? 10 : 1
 
             Behavior on x {
                 NumberAnimation {
@@ -178,10 +177,21 @@ Item {
                 }
             }
 
-            MouseArea {
-                anchors.fill: parent
+            sourceComponent: WallpaperCard {
+                animationDuration: carousel.animationDuration
+                cardHeight: carousel.cardHeight
+                cardRadius: carousel.cardRadius
+                cardRotation: Math.sign(slot.offset) * carousel.cardRotation
+                cardWidth: carousel.cardWidth
+                imagePath: slot.modelData
+                selected: slot.offset === 0
+                selectedScale: carousel.selectedScale
 
-                onClicked: carousel.selectCard(index)
+                MouseArea {
+                    anchors.fill: parent
+
+                    onClicked: carousel.selectCard(slot.index)
+                }
             }
         }
     }
