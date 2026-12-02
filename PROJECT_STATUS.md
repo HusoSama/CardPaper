@@ -1,233 +1,57 @@
-# CardPaper — Proje Durumu ve Yol Haritası
+# CardPaper project status and roadmap
 
-**Son güncelleme:** 2 Aralık 2026  
-**Durum:** v0.1.0 kararlılık çalışması sürüyor
+**Version** 0.1.0-rc.1
 
-## 1. Projenin amacı
+Manual QA covered one CachyOS desktop. Stable release readiness depends on interactive regression testing with matching Qt and Quickshell versions, and the compatibility checks below.
 
-CardPaper, Hyprland için geliştirilen, açık kaynaklı ve klavye odaklı bir wallpaper yöneticisidir. Kullanıcıların duvar kâğıtlarını yatay bir kart carousel'i üzerinden hızlıca önizlemesini, seçmesini veya değişiklikleri iptal etmesini sağlar.
+CardPaper is a keyboard- and mouse-driven wallpaper picker for Hyprland. The QML overlay handles the carousel and input. ConfigService reads Hyprland-style settings, WallpaperService scans for images, and AwwwBackend queries, previews, confirms, and restores wallpapers.
 
-Tasarımın temel prensibi sade bir arayüzdür: başlık, metin ve gereksiz butonlar yerine doğrudan wallpaper kartları gösterilir. İlk hedef Hyprland olsa da backend mimarisi ileride farklı wallpaper sağlayıcılarına genişletilebilecek şekilde ayrılmıştır.
+## Release candidate
 
-## 2. Teknolojiler
+- CardPaper scopes wallpaper operations to the overlay output and awww namespace. Escape takes priority over queued previews and confirmation. Failures are reported, and the overlay closes after a restoration attempt.
+- The carousel keeps delegates for the visible cards and one neighbor on either side. It decodes thumbnails asynchronously, caps requested dimensions at 2048 × 2048, and blocks application of images that fail to decode.
+- Source installation uses XDG directories and preserves the user's config on reinstall and uninstall. The launcher works from any working directory, detects compatible Quickshell CLI names, and prevents duplicate overlays.
+- The repository includes automated checks, release documentation, and a draft Arch package recipe.
 
-| Teknoloji | Kullanım amacı |
-|---|---|
-| QML / Qt Quick | Arayüz, bileşenler ve animasyonlar |
-| JavaScript | Config ayrıştırma ve uygulama mantığı |
-| Quickshell (noctalia-qs) | Wayland overlay ve sistem süreçleri |
-| awww | Wallpaper değiştirme ve mevcut wallpaper sorgulama |
-| Hyprland | Layer shell, blur ve ileride global keybind |
-| Git | Sürüm kontrolü |
+## Verification
 
-Geliştirme ortamı: CachyOS, Hyprland 0.57.2, noctalia-qs 0.0.12 ve awww 0.12.1. Bu sürümler geliştirme sırasında kullanılan sürümlerdir; minimum desteklenen sürümler henüz belirlenmedi.
+| Scope | Result |
+| --- | --- |
+| Configuration and awww JSON parsing | Five Node.js tests cover bundled config, validation, parsing, and output selection. |
+| Source installation | Isolated HOME and XDG directories and a temporary Unix socket cover installation, launcher errors, repeated updates and uninstall, and configuration preservation. |
+| Offscreen QML | Eighteen scenarios cover configuration, scanning, rapid input, invalid images, and mocked awww operations including multi-output responses, a custom namespace, solid-color restoration, and failure paths. |
+| Large collections | An offscreen 20,000-entry model and a scan of 2,048 links to a valid PNG passed. With `visible_count = 4`, the harness verified at most six card delegates. |
+| Arch package | Local package metadata and payload checks were completed during initial preparation. The published archive and source checksum are pending. |
 
-## 3. Dosya yapısı
+## Manual QA
 
-```text
-CardPaper/
-├── shell.qml
-├── components/
-│   ├── Carousel.qml
-│   └── WallpaperCard.qml
-├── services/
-│   ├── ConfigService.qml
-│   ├── ConfigParser.js
-│   └── WallpaperService.qml
-├── backends/
-│   └── AwwwBackend.qml
-├── config/
-│   └── cardpaper.conf
-├── scripts/
-├── assets/
-├── README.md
-├── LICENSE
-├── .gitignore
-└── PROJECT_STATUS.md
-```
+The test used CachyOS, Hyprland 0.57.2, awww 0.12.1, noctalia-qs 0.0.12-2, Qt 6.12.1, and Fish with one ASUS VG24VQR at 1920×1080, 165 Hz, and scale 1.0.
 
-- `shell.qml`: Overlay oluşturur ve bileşenleri birbirine bağlar.
-- `Carousel.qml`: Kart seçimi, navigasyon, animasyon ve kullanıcı olaylarını yönetir.
-- `WallpaperCard.qml`: Görsel, yuvarlatılmış köşeler, ölçek ve rotasyon.
-- `ConfigService.qml`: Config dosyasını okur ve değişiklikleri takip eder.
-- `ConfigParser.js`: Hyprland benzeri config sözdizimini JavaScript nesnesine dönüştürür.
-- `WallpaperService.qml`: Wallpaper taraması ve backend ile arayüz arasındaki bağlantı.
-- `AwwwBackend.qml`: awww komutları, başlangıç wallpaper'ı, bekleyen istek ve onay/iptal işlemleri.
+- Keyboard and mouse navigation passed 8/8 each. Animation and appearance passed 9/9, preview and restoration 7/7, Hyprland keybinds 7/7, reinstall and uninstall 14/14, workspaces 7/7, and reboot and daemon autostart 7/7.
+- Config passed 33/34. The unsupported `blur_fade` setting and four other inactive entries were subsequently removed from the bundled config. Existing user configs are preserved.
+- Before/after awww JSON verified Escape restoration. SHA-256 checks verified that the user config and wallpapers survived reinstall or uninstall as applicable.
+- Source installation and launch from another directory worked. QA also verified duplicate prevention, directory error handling, recursive scanning, process exit on close, and operation alongside Noctalia with its wallpaper feature disabled.
 
-## 4. Tamamlanan ve test edilen özellikler
+## Known issues and measurements
 
-### Arayüz
-- [x] Ekran genişliğini kaplayan, dikeyde ortalanmış overlay.
-- [x] Varsayılan olarak ekran yüksekliğinin %60'ını kullanma.
-- [x] Yatay wallpaper carousel'i.
-- [x] Merkez kartın büyük ve düz, yan kartların eğimli görünmesi.
-- [x] Yuvarlatılmış kart köşeleri ve görsel maskeleme.
-- [x] Konum, ölçek ve rotasyon animasyonları.
-- [x] Hyprland layer rule üzerinden arka plan blur'u.
+- The tested noctalia-qs package was built against Qt 6.11.2 and ran with Qt 6.12.1. Manual QA completed in that environment. Compatibility with a matching build still requires an interactive run.
+- Rotated card edges showed slight stair-stepping. The offscreen probe confirmed the selected card's position at both ends with looping and animations disabled. At either end, the carousel leaves empty space where there are no more cards.
+- CardPaper RSS was about 352.3 MiB idle and 346.7–357.4 MiB during navigation. The awww daemon used about 2.7–26.4 MiB RSS. Sampled lifetime-average CPU usage reached 63.6% at startup and was 7.6% on the last sample. RSS includes shared memory. The short test showed no sustained growth.
+- Default thumbnails request 480×720 pixels, about 1.32 MiB nominally per 32-bit pixel buffer, or 9.23 MiB for seven buffers. The actual decoded dimensions depend on image aspect ratio. This estimate excludes temporary decoding allocations, the Qt image cache, GPU textures, and the two render layers per card for rounded masking.
+- An offscreen software-rendered probe used 40 paths containing the same synthetic 1920×1080 JPEG. Snapshots at six seconds showed 66.4 MiB RSS for an empty Quickshell window, 131.4 MiB with the first card selected, 143.4 MiB with a middle card selected, and 145.4 MiB after 39 navigation steps. The probe measured aggregate process memory and did not isolate decoding, caching, or render-layer costs. It did not measure GPU memory or reproduce the Hyprland RSS readings.
 
-### Kontroller
-- [x] Sağ ve sol yön tuşlarıyla gezinme.
-- [x] Mouse scroll ile gezinme.
-- [x] Kartlara tıklayarak seçim yapma.
-- [x] Hızlı girişleri sınırlayan navigasyon ve scroll cooldown.
-- [x] Config üzerinden açılıp kapatılabilen döngüsel gezinme.
-- [x] Enter ile seçimi onaylama ve uygulamayı kapatma.
-- [x] Escape ile başlangıç wallpaper'ını geri yükleme ve kapatma.
-- [x] Kapanış sırasında yeni navigasyon girişlerini kilitleme.
+## Pending compatibility coverage
 
-### Wallpaper ve backend
-- [x] Belirlenen klasörde wallpaper tarama.
-- [x] Alt klasörleri isteğe bağlı tarama.
-- [x] JPG, JPEG, PNG ve WebP uzantılarını tarama.
-- [x] awww ile canlı wallpaper önizleme.
-- [x] Canlı önizlemeyi config üzerinden kapatma.
-- [x] Açılışta `awww query` ile mevcut wallpaper'ı kaydetme.
-- [x] Mevcut wallpaper taranan klasördeyse ilgili kartı otomatik seçme.
-- [x] Backend meşgulken son wallpaper isteğini bekletme (latest-wins).
-- [x] Onay veya geri yükleme komutu başarıyla sonuçlanınca kapanma.
+- Physical multi-monitor use, mixed resolutions and refresh rates, fractional scaling, 1440p and 4K, and other Linux distributions.
+- A matching Qt and Quickshell build, long-duration memory behavior, and GPU and VRAM usage.
+- Interactive restoration from a solid color and with a custom awww namespace. The mocked tests cover both.
+- Clean Arch or CachyOS installation and upgrades between different released versions.
 
-### Config
-- [x] Hyprland tarzı `.conf` sözdizimi.
-- [x] Boolean, sayı ve string değerlerini ayrıştırma.
-- [x] Config dosyasını izleme ve hot reload.
-- [x] Kart boyutu, aralık, rotasyon, ölçek, animasyon ve scroll ayarları.
+The [release checklist](RELEASE_CHECKLIST.md) tracks regression and publication gates. The [README](README.md) covers installation, uninstallation, configuration, and Hyprland integration.
 
-## 5. Mimari ve veri akışı
+## Future work
 
-```text
-Kullanıcı girdisi
-    ↓
-Carousel.qml (signal)
-    ↓
-shell.qml
-    ↓
-WallpaperService.qml
-    ↓
-AwwwBackend.qml
-    ↓
-awww → Masaüstü wallpaper'ı
-```
-
-Carousel doğrudan awww komutu çalıştırmaz. Backend işlemleri ayrı tutulur. ConfigService ise ayarları okuyarak ilgili bileşenlere aktarır. Bu ayrım ileride yeni backend eklemeyi kolaylaştırır; henüz dinamik backend seçimi uygulanmış değildir.
-
-## 6. Config referansı
-
-Aşağıdaki örnek geliştirme sırasında belirlenen temel değerleri gösterir. Yerel dosyadaki son değerler farklı olabilir.
-
-```ini
-general {
-    wallpaper_path = ~/Pictures/Wallpaper
-    recursive_scan = true
-    live_preview = true
-    loop = false
-}
-appearance {
-    overlay_height = 60
-    background_opacity = 0.0
-    blur_enabled = true
-    blur_size = 6
-    blur_fade = 20
-}
-cards {
-    width = 240
-    height = 360
-    spacing = 60
-    border_radius = 16
-    rotation = 8
-    selected_scale = 1.2
-    visible_count = 5
-}
-animations {
-    enabled = true
-    duration = 350
-}
-controls {
-    scroll_delay = 350
-}
-backend {
-    provider = awww
-    transition_type = fade
-    transition_duration = 350
-}
-```
-
-**Henüz işlevsel olmayan ayarlar:** `background_opacity`, `blur_enabled`, `blur_size`, `blur_fade`, `provider`. Blur şu anda Hyprland üzerinden yönetiliyor. Eksik ya da geçersiz etkin ayarlar kod içindeki varsayılanlara döner. Dosya yoksa döngü açık, animasyon ve kaydırma gecikmesi 250 ms olur. Animasyon ve backend geçiş süreleri milisaniye cinsinden; backend değeri awww için saniyeye çevriliyor.
-
-## 7. Yol haritası
-
-### Aşama 1 — Kararlılık (öncelikli)
-- [x] Mevcut `failed` bağlantısını kaynakta doğrula ve başarısız onaydan sonra kontrollerin yeniden açılmasını test et.
-- [x] `awww query` başarısız olduğunda uygulamanın kilitlenmesini önle; güvenli çıkış sağla.
-- [x] awww kurulu değilse veya daemon çalışmıyorsa hata yönetimi.
-- [x] Boş, geçersiz veya erişilemeyen wallpaper klasörlerini yönet.
-- [x] Tarama sırasında config değişirse yeniden tarama isteğini kaybetme.
-- [x] Wallpaper listesi değiştiğinde seçili indeksi güvenli şekilde güncelle.
-- [x] Config değerlerini doğrula ve varsayılanları merkezileştir.
-- [ ] Qt / noctalia-qs sürüm uyumsuzluğunu çöz.
-
-### Aşama 2 — Performans ve görünüm
-- [x] Görsel ve maske bileşenlerini yalnızca görünür kartlar ve her iki yandaki bir komşu için yükle. Liste, her dosya için hafif bir Loader tutar.
-- [x] Çift `visible_count` değerinde görünür kart sayısını sınırla. Ek kart sağ tarafta gösterilir.
-- [ ] Döngü geçişinde kartın carousel'in ortasından geçmesi sorununu iyileştir.
-- [ ] Animasyon tamamlanmasını cooldown süresinden bağımsız, güvenilir biçimde yönet.
-- [ ] Background opacity ve blur ayarlarını işlevsel hale getir (compositor kısıtlarını dikkate al).
-- [ ] Overlay kenarlarında yumuşak blur geçişini araştır; global Hyprland görünümünü değiştirmemeli.
-
-### Aşama 3 — Sistem entegrasyonu
-- [ ] Global Hyprland keybind ve tek instance davranışı.
-- [ ] awww daemon için güvenli başlangıç/bağımlılık kontrolü.
-- [ ] Çoklu monitör desteği: monitör başına başlangıç wallpaper'ı, önizleme, onay ve geri yükleme.
-- [ ] Backend provider seçimi ve ortak backend arayüzü.
-- [ ] Kullanıcı config dosyasını uygun XDG config konumundan yükleme.
-
-### Aşama 4 — İlk açık kaynak sürüm
-- [ ] Kurulum ve kaldırma scriptleri.
-- [ ] README: bağımlılıklar, kaynak koddan çalıştırma, kullanım ve config eklendi. Kurulum akışı ve ekran görüntüleri bekliyor.
-- [ ] LICENSE içeriğini doğrula (MIT önerildi, nihai seçim doğrulanmadı).
-- [ ] Temiz sistemde kurulum ve temel kullanım testleri.
-- [ ] GitHub reposunu yayımla, sürüm etiketi ve changelog oluştur.
-
-## 8. Geliştirme ve test
-
-Proje kök dizininden çalıştır:
-
-```bash
-qs -p .
-```
-
-Mevcut wallpaper'ı sorgula:
-
-```bash
-awww query
-```
-
-Temel regresyon testleri:
-
-- [x] Beş wallpaper ile tarama ve carousel görünümü.
-- [x] Başlangıç wallpaper'ının doğru kaydedilmesi ve otomatik seçilmesi.
-- [x] Scroll, klavye ve tıklama ile canlı önizleme.
-- [x] Enter ile onaylama, Escape ile geri yükleme.
-- [x] `live_preview = false` ile yalnızca onayda değiştirme.
-- [x] `loop = true` ve `loop = false` davranışları.
-- [x] Ekransız Quickshell ve sahte awww ile başarısız onay, kapalı daemon, görselsiz sorgu, sorgu zaman aşımı, eksik çalıştırılabilir dosya ve son isteğin öncelikli uygulanması.
-- [x] Geciktirilmiş tarama sırasında config değişikliği, seçimin yeni listeye uyarlanması ve boş veya bulunamayan dizin.
-- [x] Ekransız ortamda 100 giriş ve `visible_count = 4` ile 4 görünür kart, 6 yüklü kart.
-- [x] Config ayrıştırma ve geçersiz değerler için varsayılanlar (Node.js).
-- [ ] Çoklu monitör ve büyük koleksiyon testleri.
-
-## 9. Bilinen sınırlamalar ve ortam notları
-
-- Mevcut wallpaper sorgusu yalnızca ilk eşleşen monitörün görsel yolunu kaydediyor. Çoklu monitörde doğru geri yükleme garanti edilmiyor.
-- Başlangıç görseli bilinmiyorsa canlı önizleme devre dışı kalır. Seçim Enter ile uygulanabilir ve Escape değişiklik yapmadan çıkar.
-- Backend kuyruğu tüm ara istekleri değil, yalnızca en son bekleyen isteği saklıyor. Bu canlı önizleme için bilinçli bir tasarım tercihidir.
-- Noctalia wallpaper modülü geliştirme ortamında devre dışı bırakıldı; diğer Noctalia bileşenleri kullanılmaya devam ediyor.
-- awww daemon geliştirme sırasında elle başlatıldı; otomatik başlangıç henüz yapılandırılmadı.
-- Hyprland blur kuralı yerel config'e eklendi; otomatik kurulum henüz yok.
-- noctalia-qs, Qt 6.11.2 ile derlenmişken sistem Qt 6.12.1'e güncellendi. Yeniden derleme gerektiren uyumsuzluk uyarısı çözülmedi.
-- Kaynak kodun tamamı 2 Aralık 2026 tarihinde incelendi. Hyprland overlay ve blur davranışı önceki yerel testlere dayanıyor. Bu turdaki testler ekransız yürütüldü. LICENSE dosyası boş, lisans seçimi bekliyor.
-
-## 10. MVP hedefi
-
-İlk yayımlanabilir sürümün amacı, Hyprland üzerinde tek monitörle güvenilir biçimde çalışan, kolay kurulan, config üzerinden özelleştirilebilen bir wallpaper seçicisi sunmaktır. Çoklu monitör ve ek backend'lerin ilk sürüme dahil edilmesi zorunlu değildir; bu önceliklendirme öneridir.
-
-**Sıradaki adım:** Qt ile eşleşen noctalia-qs derlemesiyle Hyprland oturumunda çalışma zamanı regresyonlarını doğrulamak. Performans çalışması ekransız testlerle ilerleyebilir.
+- Monitor selection and handling monitor changes while the overlay is open.
+- A shared backend interface and provider selection.
+- Compositor-supported opacity and blur controls, including investigation of edge blur.
+- Tie the navigation cooldown to animation completion.

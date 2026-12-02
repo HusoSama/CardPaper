@@ -1,90 +1,135 @@
 import QtQuick
 import Quickshell.Io
+import "AwwwQuery.js" as Query
 
 Item {
     id: backend
 
-    property bool closeAfterUpdate: false
-    readonly property bool canPreview: queryComplete && originalWallpaper !== ""
-    property bool queryComplete: false
-    property string originalWallpaper: ""
-    property string pendingWallpaper: ""
+    property string output: ""
+    property string socketNamespace: ""
     property real transitionDuration: 0.35
     property string transitionType: "fade"
+
+    property bool queryComplete: false
+    property var original: null
+    readonly property string originalWallpaper: original?.image ?? ""
+    property string sessionOutput: ""
+    property string sessionNamespace: ""
+    property string currentWallpaper: ""
+    property bool wallpaperMayHaveChanged: false
+    property bool cancelling: false
+    property var activeRequest: null
+    property var pendingRequest: null
 
     signal failed(string message)
     signal finished
 
-    function confirmWallpaper(path) {
-        if (!path)
+    function startSession() {
+        sessionOutput = output;
+        sessionNamespace = socketNamespace;
+        if (!sessionOutput || sessionOutput.includes(",")) {
+            queryComplete = true;
+            failed("No usable Wayland output for CardPaper");
+            return;
+        }
+        queryProcess.command = command(3, ["query", "--json", "--namespace", sessionNamespace]);
+        queryProcess.running = true;
+    }
+
+    function command(seconds, args) {
+        return ["/bin/sh", "-c", 'exec timeout -k 1s "$@"', "cardpaper", seconds + "s", "awww"].concat(args);
+    }
+
+    function requestWallpaper(path, confirm) {
+        if (!path || cancelling || !queryComplete || !original) {
+            if (confirm)
+                failed("Cannot update wallpaper without a restorable awww state on " + sessionOutput);
+            return;
+        }
+        enqueue({ type: confirm ? "confirm" : "preview", image: path });
+    }
+
+    function restoreWallpaper() {
+        if (cancelling)
             return;
 
-        closeAfterUpdate = true;
-        setWallpaper(path);
-    }
-    function restoreWallpaper() {
-        if (!canPreview) {
+        cancelling = true;
+        pendingRequest = null;
+        if (!wallpaperMayHaveChanged) {
             finished();
             return;
         }
 
-        confirmWallpaper(originalWallpaper);
+        enqueue({ type: "restore", image: original.image, color: original.color });
     }
-    function setWallpaper(path) {
-        if (setter.running) {
-            pendingWallpaper = path;
+
+    function enqueue(request) {
+        if (activeRequest) {
+            pendingRequest = request;
             return;
         }
 
-        // Report an unavailable awww executable through the normal exit handler.
-        setter.command = ["/bin/sh", "-c", "exec timeout -k 1s 10s awww \"$@\"", "awww", "img", path, "--transition-type", transitionType, "--transition-duration", String(transitionDuration)];
+        if (request.image && request.image === currentWallpaper) {
+            if (request.type !== "preview")
+                finished();
+            return;
+        }
+
+        activeRequest = request;
+        const target = ["--namespace", sessionNamespace, "--outputs", sessionOutput];
+        const args = request.color
+            ? ["clear"].concat(target, [request.color])
+            : ["img"].concat(target, ["--transition-type", request.type === "restore" ? "none" : transitionType,
+                  "--transition-duration", String(transitionDuration), "--", request.image]);
+        wallpaperMayHaveChanged = true;
+        setter.command = command(10, args);
         setter.running = true;
     }
+
     function finishUpdate(exitCode, exitStatus) {
-        if (pendingWallpaper) {
-            const path = pendingWallpaper;
-            pendingWallpaper = "";
-            setWallpaper(path);
+        const request = activeRequest;
+        activeRequest = null;
+        const success = exitCode === 0 && exitStatus === 0;
+        currentWallpaper = success ? (request.image ?? "") : "";
+
+        if (pendingRequest) {
+            const next = pendingRequest;
+            pendingRequest = null;
+            enqueue(next);
             return;
         }
 
-        const shouldClose = closeAfterUpdate;
-        closeAfterUpdate = false;
-        if (exitCode !== 0 || exitStatus !== 0) {
-            failed(setterError.text.trim() || (exitCode === 124 ? "Wallpaper update timed out" : "Wallpaper update failed"));
-        } else if (shouldClose) {
-            finished();
+        if (!success) {
+            const details = setterError.text.trim() || (exitCode === 124 ? "command timed out" : "awww exited with code " + exitCode);
+            failed((request.type === "restore" ? "Could not restore the original wallpaper: " : "Could not update the wallpaper: ") + details);
         }
+        if (request.type === "restore" || (success && request.type === "confirm"))
+            finished();
     }
 
     Process {
         id: setter
 
-        stderr: StdioCollector {
-            id: setterError
-        }
+        stderr: StdioCollector { id: setterError }
 
         onExited: (exitCode, exitStatus) => backend.finishUpdate(exitCode, exitStatus)
     }
     Process {
-        command: ["/bin/sh", "-c", "exec timeout -k 1s 3s awww query"]
-        running: true
+        id: queryProcess
 
-        stdout: StdioCollector {
-            id: queryOutput
-        }
-        stderr: StdioCollector {
-            id: queryError
-        }
+        stdout: StdioCollector { id: queryOutput }
+        stderr: StdioCollector { id: queryError }
 
         onExited: (exitCode, exitStatus) => {
-            const match = queryOutput.text.match(/currently displaying: image: (.+)/);
-            if (exitCode === 0 && exitStatus === 0 && match) {
-                backend.originalWallpaper = match[1];
-            } else {
-                backend.failed(queryError.text.trim() || (exitCode === 124 ? "Wallpaper query timed out" : "Could not determine the current wallpaper"));
-            }
+            if (exitCode === 0 && exitStatus === 0)
+                backend.original = Query.findOutput(queryOutput.text, backend.sessionOutput);
+
+            backend.currentWallpaper = backend.originalWallpaper;
             backend.queryComplete = true;
+            if (!backend.original) {
+                const details = queryError.text.trim() || (exitCode === 124 ? "query timed out" : "no restorable state for " + backend.sessionOutput);
+                backend.failed("awww unavailable: " + details);
+            }
         }
     }
 }

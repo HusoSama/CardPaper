@@ -1,0 +1,74 @@
+#!/bin/sh
+set -eu
+
+fail() {
+    printf 'CardPaper: %s\n' "$*" >&2
+    exit 1
+}
+
+find_quickshell() {
+    for candidate in "${CARDPAPER_QS:-}" qs quickshell noctalia-qs; do
+        [ -n "$candidate" ] || continue
+        if [ -n "${CARDPAPER_QS:-}" ] && [ "$candidate" != "$CARDPAPER_QS" ]; then
+            break
+        fi
+        command -v "$candidate" >/dev/null 2>&1 || continue
+        version=$(timeout 3s "$candidate" --version 2>&1) || continue
+        case "$version" in
+            *quickshell*|*Quickshell*|*noctalia-qs*) ;;
+            *) continue ;;
+        esac
+        help=$(timeout 3s "$candidate" --help 2>&1) || continue
+        case "$help" in
+            *--path*--no-duplicate*|*--no-duplicate*--path*) printf '%s\n' "$candidate"; return ;;
+        esac
+    done
+    return 1
+}
+
+check_dependencies() {
+    missing=
+    for program in awww awww-daemon find timeout; do
+        command -v "$program" >/dev/null 2>&1 || missing="$missing $program"
+    done
+    [ -z "$missing" ] || fail "Missing dependencies:$missing"
+    awww_help=$(timeout 3s awww query --help 2>&1) || fail "Cannot inspect the awww CLI"
+    case "$awww_help" in
+        *--json*--namespace*|*--namespace*--json*) ;;
+        *) fail "awww lacks JSON query or namespace support. Install awww 0.12.1 or newer." ;;
+    esac
+    qs_bin=$(find_quickshell) || fail "No compatible Quickshell CLI found (qs, quickshell, noctalia-qs or CARDPAPER_QS)"
+}
+
+[ "$#" -le 1 ] || fail "Expected at most one argument"
+case "${1:-}" in
+    --check-dependencies)
+        check_dependencies
+        printf 'CardPaper: using %s\n' "$qs_bin"
+        exit 0
+        ;;
+    --help)
+        printf 'Usage: cardpaper [--version | --check-dependencies | --help]\n'
+        exit 0
+        ;;
+    --version|'') ;;
+    *) fail "Unknown argument: $1" ;;
+esac
+
+launcher=$(readlink -f -- "$0")
+app_dir=${launcher%/*}
+[ -r "$app_dir/VERSION" ] && [ -r "$app_dir/shell.qml" ] || fail "Application files are missing. Reinstall CardPaper."
+if [ "${1:-}" = --version ]; then
+    printf 'CardPaper %s\n' "$(cat "$app_dir/VERSION")"
+    exit 0
+fi
+
+check_dependencies
+case "${WAYLAND_DISPLAY:-}" in
+    /*) socket=$WAYLAND_DISPLAY ;;
+    '') fail "WAYLAND_DISPLAY is unset. Launch CardPaper inside the Hyprland session." ;;
+    *) [ -n "${XDG_RUNTIME_DIR:-}" ] || fail "XDG_RUNTIME_DIR is unset."
+       socket=$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY ;;
+esac
+[ -S "$socket" ] || fail "Wayland socket unavailable: $socket"
+exec "$qs_bin" --no-duplicate --path "$app_dir/shell.qml"

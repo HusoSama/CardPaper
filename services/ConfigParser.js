@@ -46,7 +46,7 @@ function parse(content) {
     const key = line.slice(0, separator).trim();
     const value = line.slice(separator + 1).trim();
 
-    config[section][key] = section === "general" && key === "wallpaper_path" ? value : parseValue(value);
+    config[section][key] = ((section === "general" && key === "wallpaper_path") || (section === "backend" && key === "namespace")) ? value : parseValue(value);
   }
 
   return config;
@@ -72,7 +72,7 @@ const defaults = {
   },
   animations: { enabled: true, duration: 250 },
   controls: { scroll_delay: 250 },
-  backend: { transition_type: "fade", transition_duration: 350 },
+  backend: { namespace: "", transition_type: "fade", transition_duration: 350 },
 };
 
 const ranges = {
@@ -84,11 +84,11 @@ const ranges = {
     border_radius: [0, 2147483647],
     rotation: [-360, 360],
     selected_scale: [0.01, 100],
-    visible_count: [1, 2147483647],
+    visible_count: [1, 31],
   },
-  animations: { duration: [0, 2147483647] },
-  controls: { scroll_delay: [0, 2147483647] },
-  backend: { transition_duration: [0, 2147483647] },
+  animations: { duration: [0, 10000] },
+  controls: { scroll_delay: [0, 10000] },
+  backend: { transition_duration: [0, 10000] },
 };
 
 const transitions = [
@@ -109,6 +109,8 @@ function validate(config) {
         valid = value >= minimum && value <= maximum && (acceptsFraction || Number.isInteger(value));
       } else if (valid && key === "transition_type") {
         valid = transitions.includes(value);
+      } else if (valid && section === "backend" && key === "namespace") {
+        valid = /^[a-zA-Z0-9_.-]*$/.test(value);
       }
 
       if (!valid) {

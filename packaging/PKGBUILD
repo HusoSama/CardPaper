@@ -1,0 +1,20 @@
+pkgname=cardpaper
+pkgver=0.1.0_rc.1
+_releasever=${pkgver/_/-}
+pkgrel=1
+pkgdesc='Keyboard-driven wallpaper carousel for Hyprland'
+arch=('any')
+url='https://github.com/HusoSama/CardPaper'
+license=('MIT')
+depends=('awww>=0.12.1' 'quickshell' 'qt6-imageformats' 'findutils' 'coreutils')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$_releasever.tar.gz")
+# Replace after the release tag exists, before submitting to the AUR.
+sha256sums=('SKIP')
+
+package() {
+    cd "$srcdir/CardPaper-$_releasever"
+    ./scripts/install-files.sh "$pkgdir/usr/share/cardpaper"
+    install -d "$pkgdir/usr/bin"
+    ln -s ../share/cardpaper/cardpaper "$pkgdir/usr/bin/cardpaper"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

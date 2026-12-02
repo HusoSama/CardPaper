@@ -11,6 +11,7 @@ Rectangle {
     property int cardRadius: 16
     property real cardRotation: 0
     property int cardWidth: 240
+    readonly property int imageStatus: thumbnail.status
     property string imagePath: ""
     property bool selected: false
     property real selectedScale: 1.2
@@ -37,14 +38,16 @@ Rectangle {
     }
 
     Image {
+        id: thumbnail
+
         anchors.fill: parent
         asynchronous: true
         cache: true
         fillMode: Image.PreserveAspectCrop
         layer.enabled: true
         source: card.imagePath ? "file://" + card.imagePath.split("/").map(encodeURIComponent).join("/") : ""
-        sourceSize.height: card.cardHeight * 2
-        sourceSize.width: card.cardWidth * 2
+        sourceSize.height: Math.min(2048, card.cardHeight * 2)
+        sourceSize.width: Math.min(2048, card.cardWidth * 2)
 
         layer.effect: MultiEffect {
             maskEnabled: true

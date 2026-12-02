@@ -9,6 +9,8 @@ Item {
 
     readonly property bool queryComplete: backend.queryComplete
     property int scanRevision: 0
+    property string output: ""
+    property string scanMessage: "Scanning wallpapers…"
     property var config: ({})
     readonly property string originalWallpaper: backend.originalWallpaper
     property bool recursiveScan: config.general?.recursive_scan ?? Settings.defaults.general.recursive_scan
@@ -19,13 +21,14 @@ Item {
     signal finished
 
     function confirmWallpaper(path) {
-        backend.confirmWallpaper(path);
+        backend.requestWallpaper(path, true);
     }
     function restoreWallpaper() {
         backend.restoreWallpaper();
     }
     function requestScan() {
         scanRevision++;
+        scanMessage = "Scanning wallpapers…";
         Qt.callLater(scan);
     }
     function scan() {
@@ -34,12 +37,13 @@ Item {
 
         if (!wallpaperPath.trim()) {
             wallpapers = [];
+            scanMessage = "No wallpaper directory configured";
             return;
         }
 
         const path = wallpaperPath.replace(/^~(?=\/|$)/, Quickshell.env("HOME"));
 
-        const directory = path.startsWith("/") ? path : Quickshell.workingDirectory + "/" + path;
+        const directory = path.startsWith("/") ? path : Quickshell.env("HOME") + "/" + path;
         const args = ["/bin/sh", "-c", 'if [ ! -d "$1" ]; then printf "Not a wallpaper directory: %s\\n" "$1" >&2; exit 1; fi; exec find -H "$@"', "find", directory];
 
         if (!recursiveScan) {
@@ -53,8 +57,11 @@ Item {
         scanner.running = true;
     }
     function setWallpaper(path) {
-        if (backend.canPreview)
-            backend.setWallpaper(path);
+        backend.requestWallpaper(path, false);
+    }
+
+    function startSession() {
+        backend.startSession();
     }
 
     Component.onCompleted: requestScan()
@@ -64,6 +71,8 @@ Item {
     AwwwBackend {
         id: backend
 
+        output: root.output
+        socketNamespace: root.config.backend?.namespace ?? ""
         transitionDuration: (root.config.backend?.transition_duration ?? Settings.defaults.backend.transition_duration) / 1000
         transitionType: root.config.backend?.transition_type ?? Settings.defaults.backend.transition_type
 
@@ -90,11 +99,13 @@ Item {
 
             if (exitCode !== 0 || exitStatus !== 0) {
                 root.wallpapers = [];
+                root.scanMessage = "Cannot scan wallpaper directory";
                 console.error("[CardPaper]", scanError.text.trim() || "Wallpaper scan failed");
                 return;
             }
 
             root.wallpapers = scanOutput.text.split("\x00").filter(path => path.length > 0).sort();
+            root.scanMessage = root.wallpapers.length ? "" : "No supported wallpaper files";
         }
     }
 }
