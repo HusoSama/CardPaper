@@ -1,32 +1,31 @@
 # CardPaper
 
-CardPaper, Hyprland için klavye odaklı bir duvar kâğıdı seçicisidir. Görselleri yatay kartlar halinde gösterir ve awww ile önizler.
+CardPaper is a keyboard-focused wallpaper selector for Hyprland. It displays images as horizontal cards and previews them with `awww`.
 
-## Bağımlılıklar
+## Dependencies
 
-- Hyprland oturumu
-- Quickshell (`qs`) ve onunla uyumlu Qt 6 kurulumu. Geliştirmede noctalia-qs kullanılıyor.
-- `awww` ve çalışan `awww-daemon`
-- `find`, `timeout` ve `/bin/sh`
+- A Hyprland session
+- Quickshell (`qs`) and a Qt 6 installation compatible with it. `noctalia-qs` is used in development.
+- `awww` and a running `awww-daemon`
+- `find`, `timeout`, and `/bin/sh`
 
-## Çalıştırma
+## Running
 
-`awww query` komutuyla daemon’a erişebildiğinizi doğrulayın. Daemon kapalıysa ayrı bir terminalde `awww-daemon` çalıştırın. Proje kök dizininde aşağıdaki komutla CardPaper’ı açın.
+Verify that you can access the daemon using the `awww query` command. If the daemon is not running, start `awww-daemon` in a separate terminal. Launch CardPaper from the project root directory with the following command.
 
 ```sh
 qs -p .
 ```
 
-| Girdi | İşlem |
+| Input | Action |
 | --- | --- |
-| Sol ve sağ ok, fare tekerleği veya karta tıklama | Duvar kâğıdı seç |
-| Enter | Seçimi uygula ve çık |
-| Escape | Başlangıç görselini geri yükle ve çık |
+| Left and right arrow keys, mouse wheel, or click on a card | Select wallpaper |
+| Enter | Apply selection and exit |
+| Escape | Restore default image and exit |
 
-Başlangıç görseli sorgulanamazsa CardPaper canlı önizlemeyi kapatır. Enter seçimi uygulamayı dener, Escape doğrudan çıkar. Başarısız uygulama veya geri yükleme komutu terminalde hata gösterir ve kontrolleri yeniden açar.
+If the startup image cannot be found, CardPaper will disable the live preview. Pressing Enter attempts to apply the selection; pressing Escape exits immediately. A failed application or restore command will display an error in the terminal and reopen the controls.
 
-## Yapılandırma
+## Configuration
 
-[`config/cardpaper.conf`](config/cardpaper.conf) dosyasında `general.wallpaper_path` için görsel klasörünüzü belirtin. JPG, JPEG, PNG ve WebP dosyaları taranır. `recursive_scan` alt klasörleri, `live_preview` gezinme sırasında önizlemeyi, `loop` listenin başı ile sonu arasında geçişi yönetir. Kart boyutları, animasyon süreleri ve awww geçişi aynı dosyadan ayarlanabilir.
+Specify your image folder for `general.wallpaper_path` in the [`config/cardpaper.conf`](config/cardpaper.conf) file.
 
-CardPaper şu anda tek monitör kullanımı için geliştiriliyor. Hyprland blur kuralları yerel compositor yapılandırmasına bağlıdır. Sürüm durumu ve bilinen sınırlamalar için [PROJECT_STATUS.md](PROJECT_STATUS.md) dosyasına bakın.
