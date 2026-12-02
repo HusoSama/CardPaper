@@ -2,6 +2,13 @@
 
 CardPaper is a keyboard-oriented wallpaper picker for Hyprland. It opens a horizontal carousel of animated wallpaper cards and uses awww to apply and restore wallpapers.
 
+
+## Demo
+
+https://github.com/user-attachments/assets/7dd10919-0a6f-4a75-8509-f0f5892b80b1
+
+
+
 ## Features
 
 - Live previews, confirmation and Escape to restore the starting wallpaper.
