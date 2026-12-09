@@ -47,6 +47,20 @@ test("validates invalid types, ranges and transition names independently", () =>
     assert.equal(settings.backend.transition_duration, 350);
 });
 
+test("configures backdrop visibility and independent container margins", () => {
+    const settings = config.validate(config.parse(`appearance {
+        background_visible = false
+        blur_border = false
+        container_left_margin = 120
+        container_right_margin = -5
+    }`));
+    assert.equal(settings.appearance.background_visible, false);
+    assert.equal(settings.appearance.background_border, false);
+    assert.equal(settings.appearance.container_left_margin, 120);
+    assert.equal(settings.appearance.container_right_margin, 0);
+    assert.equal(config.validate({}).appearance.background_visible, true);
+});
+
 test("reads CRLF and repeated sections, preserving unknown settings", () => {
     const settings = config.validate(config.parse("backend {\r\nnamespace = 123\r\n}\r\nbackend {\r\nprovider = awww\r\n}"));
     assert.equal(settings.backend.namespace, "123");

@@ -60,7 +60,13 @@ const defaults = {
     live_preview: true,
     loop: true,
   },
-  appearance: { overlay_height: 60, background_border: true },
+  appearance: {
+    overlay_height: 60,
+    background_visible: true,
+    background_border: true,
+    container_left_margin: 0,
+    container_right_margin: 0,
+  },
   cards: {
     width: 240,
     height: 360,
@@ -76,7 +82,11 @@ const defaults = {
 };
 
 const ranges = {
-  appearance: { overlay_height: [1, 100] },
+  appearance: {
+    overlay_height: [1, 100],
+    container_left_margin: [0, 8192],
+    container_right_margin: [0, 8192],
+  },
   cards: {
     width: [1, 8192],
     height: [1, 8192],

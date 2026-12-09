@@ -52,6 +52,8 @@ The [bundled configuration](config/cardpaper.conf) provides these values for fre
 | `general` | `wallpaper_path` | `~/Pictures/Wallpaper`. Relative paths resolve from the home directory. |
 | `general` | `recursive_scan`, `live_preview`, `loop` | All `true`. Include subdirectories, preview selections on the desktop, and wrap at the ends. |
 | `appearance` | `overlay_height` | `60` percent of screen height. |
+| `appearance` | `background_visible` | `true`. Set to `false` to hide the colored backdrop and its outline while keeping the cards visible. |
+| `appearance` | `container_left_margin`, `container_right_margin` | `0`, `0` logical pixels. Insets the backdrop, cards, and footer. Large margins shrink proportionally to leave room for the cards. |
 | `appearance` | `background_border` | `true`. Set to `false` to fade the backdrop at the top and bottom edges. Earlier configs can still use `blur_border`. |
 | `cards` | `width`, `height`, `spacing`, `border_radius` | `240`, `360`, `60`, `16` logical pixels before fitting. |
 | `cards` | `rotation`, `selected_scale` | `8` degrees and `1.2×`. |
@@ -60,6 +62,14 @@ The [bundled configuration](config/cardpaper.conf) provides these values for fre
 | `controls` | `scroll_delay` | `350` ms between wheel actions. |
 | `backend` | `namespace` | Empty for the default awww daemon. Match any custom namespace used by awww-daemon. |
 | `backend` | `transition_type`, `transition_duration` | `fade`, `350` ms for awww. |
+
+To hide the backdrop and leave 64 logical pixels of space on each side, add these settings to the existing `appearance` block in your user config:
+
+```ini
+background_visible = false
+container_left_margin = 64
+container_right_margin = 64
+```
 
 ## Hyprland keybinding
 
