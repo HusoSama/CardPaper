@@ -4,7 +4,16 @@ CardPaper is a keyboard-friendly wallpaper picker for Hyprland. Browse photos an
 
 ## Demo
 
-https://github.com/user-attachments/assets/7dd10919-0a6f-4a75-8509-f0f5892b80b1
+
+https://github.com/user-attachments/assets/8b250e0a-1a3d-4fd9-8fd0-bd0280dc7ba9
+
+
+
+
+
+
+
+
 
 ## Features
 
