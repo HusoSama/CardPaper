@@ -2,18 +2,11 @@
 
 CardPaper is a keyboard-friendly wallpaper picker for Hyprland. Browse photos and videos in an animated carousel, preview them on your desktop, and press Enter to keep one or Escape to restore the wallpaper you started with.
 
-## Demo
+[Install](#installation) · [Controls](#usage) · [Configuration](#configuration) · [Changelog](CHANGELOG.md)
 
+## v0.1.5 demo
 
 https://github.com/user-attachments/assets/8b250e0a-1a3d-4fd9-8fd0-bd0280dc7ba9
-
-
-
-
-
-
-
-
 
 ## Features
 
@@ -25,11 +18,12 @@ https://github.com/user-attachments/assets/8b250e0a-1a3d-4fd9-8fd0-bd0280dc7ba9
 
 ## Installation
 
-CardPaper targets Hyprland on Arch Linux and CachyOS. Install awww 0.12.1 or newer, Quickshell with Wayland layer-shell support, Qt image format plugins (`qt6-imageformats` on Arch), GNU findutils and GNU coreutils. The launcher accepts `qs`, `quickshell` or `noctalia-qs`. Set `CARDPAPER_QS` to choose a particular executable.
+CardPaper targets Hyprland on Arch Linux and CachyOS.
 
-For video wallpapers, also install FFmpeg and mpvpaper 1.9 or newer. Video playback uses a running systemd user manager and a CardPaper-managed mpvpaper service for the selected output. [mpvpaper documentation](https://github.com/GhostNaN/mpvpaper)
+- **Image wallpapers:** awww 0.12.1+, Quickshell with Wayland layer-shell support, Qt image plugins (`qt6-imageformats` on Arch), GNU findutils, and GNU coreutils.
+- **Video wallpapers (optional):** FFmpeg, [mpvpaper](https://github.com/GhostNaN/mpvpaper) 1.9+, and a running systemd user manager.
 
-Install the current development checkout as your regular user:
+Install the current development checkout (`main`) as your regular user:
 
 ```sh
 git clone https://github.com/HusoSama/CardPaper.git
@@ -37,7 +31,7 @@ cd CardPaper
 ./scripts/install.sh
 ```
 
-Rerun `./scripts/install.sh` after updating the checkout. Installation preserves your existing config and installs the launcher at `~/.local/bin/cardpaper`. From a checkout, you can also run `qs --no-duplicate --path "$PWD/shell.qml"` without installing.
+Rerun `./scripts/install.sh` after updating the checkout. Installation preserves your existing config and installs the launcher at `~/.local/bin/cardpaper`. To try it without installing, run `qs --no-duplicate --path "$PWD/shell.qml"` from the checkout. The launcher accepts `qs`, `quickshell`, or `noctalia-qs`; use `CARDPAPER_QS` to select a specific executable.
 
 ## Usage
 
