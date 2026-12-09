@@ -2,6 +2,10 @@
 
 CardPaper is a keyboard-friendly wallpaper picker for Hyprland. Browse photos and videos in an animated carousel, preview them on your desktop, and press Enter to keep one or Escape to restore the wallpaper you started with.
 
+## Demo
+
+https://github.com/user-attachments/assets/7dd10919-0a6f-4a75-8509-f0f5892b80b1
+
 ## Features
 
 - JPG, JPEG, PNG and WebP wallpapers through awww.
