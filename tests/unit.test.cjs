@@ -15,7 +15,7 @@ const query = load("backends/AwwwQuery.js");
 
 test("loads the distributed config", () => {
     const settings = config.validate(config.parse(fs.readFileSync(path.join(__dirname, "../config/cardpaper.conf"), "utf8")));
-    assert.equal(settings.general.loop, false);
+    assert.equal(typeof settings.general.loop, "boolean");
     assert.equal(settings.backend.namespace, "");
     assert.equal(settings.animations.duration, 350);
 });

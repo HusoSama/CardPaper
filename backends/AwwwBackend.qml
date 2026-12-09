@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell.Io
 import "AwwwQuery.js" as Query
+import "../services/Media.js" as Media
 
 Item {
     id: backend
@@ -12,7 +13,10 @@ Item {
 
     property bool queryComplete: false
     property var original: null
-    readonly property string originalWallpaper: original?.image ?? ""
+    property bool imageQueryComplete: false
+    property bool videoQueryComplete: false
+    property string originalVideo: ""
+    readonly property string originalWallpaper: originalVideo || (original?.image ?? "")
     property string sessionOutput: ""
     property string sessionNamespace: ""
     property string currentWallpaper: ""
@@ -34,14 +38,33 @@ Item {
         }
         queryProcess.command = command(3, ["query", "--json", "--namespace", sessionNamespace]);
         queryProcess.running = true;
+        videoQuery.command = videoCommand(3, "query", []);
+        videoQuery.running = true;
     }
 
     function command(seconds, args) {
         return ["/bin/sh", "-c", 'exec timeout -k 1s "$@"', "cardpaper", seconds + "s", "awww"].concat(args);
     }
 
+    function videoCommand(seconds, action, args) {
+        const helper = decodeURIComponent(Qt.resolvedUrl("video-wallpaper").toString().slice(7));
+        return ["timeout", "-k", "1s", seconds + "s", "/bin/sh", helper, action, sessionOutput].concat(args);
+    }
+
+    function finishQuery() {
+        if (!imageQueryComplete || !videoQueryComplete)
+            return;
+
+        currentWallpaper = originalWallpaper;
+        queryComplete = true;
+        if (!original && !originalVideo) {
+            const details = queryError.text.trim() || "no restorable state for " + sessionOutput;
+            failed("awww unavailable: " + details);
+        }
+    }
+
     function requestWallpaper(path, confirm) {
-        if (!path || cancelling || !queryComplete || !original) {
+        if (!path || cancelling || !queryComplete || (!original && !originalVideo)) {
             if (confirm)
                 failed("Cannot update wallpaper without a restorable awww state on " + sessionOutput);
             return;
@@ -60,7 +83,7 @@ Item {
             return;
         }
 
-        enqueue({ type: "restore", image: original.image, color: original.color });
+        enqueue({ type: "restore", image: originalWallpaper, color: originalVideo ? "" : original?.color });
     }
 
     function enqueue(request) {
@@ -82,7 +105,9 @@ Item {
             : ["img"].concat(target, ["--transition-type", request.type === "restore" ? "none" : transitionType,
                   "--transition-duration", String(transitionDuration), "--", request.image]);
         wallpaperMayHaveChanged = true;
-        setter.command = command(10, args);
+        setter.command = request.image && Media.isVideo(request.image)
+            ? videoCommand(10, "play", [request.image])
+            : videoCommand(10, "image", args);
         setter.running = true;
     }
 
@@ -100,7 +125,7 @@ Item {
         }
 
         if (!success) {
-            const details = setterError.text.trim() || (exitCode === 124 ? "command timed out" : "awww exited with code " + exitCode);
+            const details = setterError.text.trim() || (exitCode === 124 ? "command timed out" : "wallpaper command exited with code " + exitCode);
             failed((request.type === "restore" ? "Could not restore the original wallpaper: " : "Could not update the wallpaper: ") + details);
         }
         if (request.type === "restore" || (success && request.type === "confirm"))
@@ -124,12 +149,20 @@ Item {
             if (exitCode === 0 && exitStatus === 0)
                 backend.original = Query.findOutput(queryOutput.text, backend.sessionOutput);
 
-            backend.currentWallpaper = backend.originalWallpaper;
-            backend.queryComplete = true;
-            if (!backend.original) {
-                const details = queryError.text.trim() || (exitCode === 124 ? "query timed out" : "no restorable state for " + backend.sessionOutput);
-                backend.failed("awww unavailable: " + details);
-            }
+            backend.imageQueryComplete = true;
+            backend.finishQuery();
+        }
+    }
+    Process {
+        id: videoQuery
+
+        stdout: StdioCollector { id: videoState }
+
+        onExited: (exitCode, exitStatus) => {
+            if (exitCode === 0 && exitStatus === 0)
+                backend.originalVideo = videoState.text;
+            backend.videoQueryComplete = true;
+            backend.finishQuery();
         }
     }
 }

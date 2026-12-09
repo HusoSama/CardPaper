@@ -25,11 +25,27 @@ Item {
     property string originalWallpaper: ""
     property int scrollDelay: config.controls?.scroll_delay ?? Settings.defaults.controls.scroll_delay
     property int selectedIndex: 0
+    property int centerSlot: 0
+    property real visualCenter: 0
     property real selectedScale: config.cards?.selected_scale ?? Settings.defaults.cards.selected_scale
     property int visibleCount: config.cards?.visible_count ?? Settings.defaults.cards.visible_count
     readonly property int leftVisible: Math.floor((visibleCount - 1) / 2)
     readonly property int rightVisible: Math.floor(visibleCount / 2)
     property var wallpapers: []
+    readonly property real cardFit: {
+        const angle = visibleCount > 1 ? Math.min(Math.PI / 2, Math.abs(cardRotation) * Math.PI / 180) : 0;
+        const widthAngle = Math.min(angle, Math.atan2(cardHeight, cardWidth));
+        const heightAngle = Math.min(angle, Math.atan2(cardWidth, cardHeight));
+        const tiltedWidth = cardWidth * Math.cos(widthAngle) + cardHeight * Math.sin(widthAngle);
+        const tiltedHeight = cardHeight * Math.cos(heightAngle) + cardWidth * Math.sin(heightAngle);
+        const rowWidth = 2 * rightVisible * (cardWidth + cardSpacing) + tiltedWidth;
+        const requiredWidth = Math.max(rowWidth, cardWidth * selectedScale);
+        const requiredHeight = Math.max(tiltedHeight, cardHeight * selectedScale);
+        const horizontalPadding = Math.min(24, width * 0.05);
+        const verticalPadding = Math.min(20, height * 0.1);
+        return Math.min(1, (width - 2 * horizontalPadding) / requiredWidth,
+                        (height - 2 * verticalPadding) / requiredHeight);
+    }
 
     signal cancelled
     signal confirmed(string path)
@@ -53,29 +69,24 @@ Item {
     }
     function getOffset(index) {
         const count = wallpapers.length;
-
-        if (count === 0)
-            return 0;
-
-        let offset = index - selectedIndex;
-
-        if (loop) {
-            if (offset > count / 2) {
-                offset -= count;
-            } else if (offset <= -count / 2) {
-                offset += count;
-            }
-        }
-
-        return offset;
+        const offset = index - selectedIndex;
+        return loop && count > 0 ? offset - count * Math.ceil(offset / count - 0.5) : offset;
+    }
+    function resetWindow() {
+        slide.stop();
+        centerSlot = selectedIndex;
+        visualCenter = centerSlot;
+        updateWindow();
+    }
+    function initialIndex() {
+        return Math.max(0, wallpapers.indexOf(originalWallpaper));
     }
     function updateSelection() {
         pendingPreview = "";
-        const path = selectedPath || originalWallpaper;
-        const index = wallpapers.indexOf(path);
-        selectedIndex = index >= 0 ? index : Math.max(0, Math.min(selectedIndex, wallpapers.length - 1));
+        const index = wallpapers.indexOf(selectedPath);
+        selectedIndex = index >= 0 ? index : initialIndex();
         selectedPath = queryComplete && wallpapers.length > 0 ? wallpapers[selectedIndex] : "";
-        updateWindow();
+        resetWindow();
     }
     function next() {
         if (wallpapers.length === 0)
@@ -84,7 +95,7 @@ Item {
         if (!loop && selectedIndex === wallpapers.length - 1)
             return;
 
-        selectCard((selectedIndex + 1) % wallpapers.length);
+        selectCard((selectedIndex + 1) % wallpapers.length, 1);
     }
     function previous() {
         if (wallpapers.length === 0)
@@ -93,27 +104,35 @@ Item {
         if (!loop && selectedIndex === 0)
             return;
 
-        selectCard((selectedIndex - 1 + wallpapers.length) % wallpapers.length);
+        selectCard((selectedIndex - 1 + wallpapers.length) % wallpapers.length, -1);
     }
-    function selectCard(index) {
+    function selectCard(index, distance = getOffset(index)) {
         if (closing || !queryComplete)
             return;
         if (index < 0 || index >= wallpapers.length)
             return;
 
-        if (navigationCooldown.running)
+        if (slide.running)
             return;
 
         if (index === selectedIndex)
             return;
 
+        const previousCenter = centerSlot;
         selectedPath = wallpapers[index];
         pendingPreview = selectedPath;
         selectedIndex = index;
-        updateWindow();
+        centerSlot += distance;
+
+        if (animationDuration > 0) {
+            updateWindow(previousCenter);
+            slide.to = centerSlot;
+            slide.start();
+        } else {
+            visualCenter = centerSlot;
+            updateWindow();
+        }
         maybePreview();
-        if (animationDuration > 0)
-            navigationCooldown.start();
     }
 
     function maybePreview() {
@@ -125,32 +144,36 @@ Item {
         wallpaperSelected(path);
     }
 
-    function updateWindow() {
+    function updateWindow(previousCenter = centerSlot) {
         const count = wallpapers.length;
         const desired = new Map();
+        const first = Math.min(previousCenter, centerSlot) - leftVisible - 1;
+        const last = Math.max(previousCenter, centerSlot) + rightVisible + 1;
 
-        for (let offset = -leftVisible - 1; count > 0 && offset <= rightVisible + 1; offset++) {
-            const candidate = selectedIndex + offset;
-            const index = loop ? (candidate % count + count) % count : candidate;
-            if (index >= 0 && index < count)
-                desired.set(index, wallpapers[index]);
+        // Keep the whole travel range loaded until the slide finishes.
+        for (let position = first; count > 0 && position <= last; position++) {
+            const index = loop ? (position % count + count) % count : position;
+            if (index < 0 || index >= count)
+                continue;
+            if (loop && previousCenter === centerSlot && position !== centerSlot + getOffset(index))
+                continue;
+            desired.set(position, { wallpaperIndex: index, position: position, path: wallpapers[index] });
         }
 
-        // Retain delegates that stay in range so their position animations survive.
         for (let row = nearby.count - 1; row >= 0; row--) {
             const entry = nearby.get(row);
-            if (desired.get(entry.wallpaperIndex) === entry.path) {
-                desired.delete(entry.wallpaperIndex);
+            if (desired.get(entry.position)?.path === entry.path) {
+                desired.delete(entry.position);
             } else {
                 nearby.remove(row);
             }
         }
-        for (const [index, path] of desired)
-            nearby.append({ wallpaperIndex: index, path: path });
+        for (const entry of desired.values())
+            nearby.append(entry);
 
         selectedCard = null;
         for (let row = 0; row < nearby.count; row++) {
-            if (nearby.get(row).wallpaperIndex === selectedIndex) {
+            if (nearby.get(row).position === centerSlot) {
                 selectedCard = cards.itemAt(row);
                 break;
             }
@@ -170,15 +193,19 @@ Item {
     Keys.onRightPressed: next()
     onQueryCompleteChanged: updateSelection()
     onWallpapersChanged: updateSelection()
-    onVisibleCountChanged: updateWindow()
-    onLoopChanged: updateWindow()
+    // Refresh after the visible range bindings settle on a config reload.
+    onVisibleCountChanged: Qt.callLater(resetWindow)
+    onLoopChanged: Qt.callLater(resetWindow)
     onSelectionReadyChanged: maybePreview()
 
-    Timer {
-        id: navigationCooldown
+    NumberAnimation {
+        id: slide
 
-        interval: Math.max(1, carousel.animationDuration)
-        repeat: false
+        target: carousel
+        property: "visualCenter"
+        duration: carousel.animationDuration
+        easing.type: Easing.InOutCubic
+        onFinished: carousel.updateWindow()
     }
     Timer {
         id: scrollCooldown
@@ -196,7 +223,7 @@ Item {
 
             if (scrollCooldown.running)
                 return;
-            if (navigationCooldown.running)
+            if (slide.running)
                 return;
             const delta = event.angleDelta.y || event.pixelDelta.y;
             if (delta === 0)
@@ -226,52 +253,35 @@ Item {
 
             required property int wallpaperIndex
             required property string path
-            readonly property int offset: carousel.getOffset(wallpaperIndex)
-            readonly property real step: width + carousel.cardSpacing
-            readonly property real targetX: (carousel.width - width) / 2 + offset * step
-            property bool positioned: false
+            required property int position
+            readonly property real offset: position - carousel.visualCenter
+            readonly property real emphasis: Math.max(0, 1 - Math.abs(offset))
+            readonly property real edgeDistance: Math.max(-carousel.leftVisible - offset, offset - carousel.rightVisible)
 
-            animationDuration: carousel.animationDuration
-            cardHeight: carousel.cardHeight
-            cardRadius: carousel.cardRadius
-            cardRotation: Math.sign(offset) * carousel.cardRotation
-            cardWidth: carousel.cardWidth
+            cardHeight: carousel.cardHeight * carousel.cardFit
+            cardRadius: carousel.cardRadius * carousel.cardFit
+            cardRotation: Math.max(-1, Math.min(1, offset)) * carousel.cardRotation
+            cardWidth: carousel.cardWidth * carousel.cardFit
+            hovered: pointer.containsMouse && !slide.running
             imagePath: path
-            selected: offset === 0
+            opacity: Math.max(0, 1 - Math.max(edgeDistance, loopEdgeDistance))
+            readonly property real loopEdgeDistance: carousel.loop
+                ? Math.max(-offset - Math.floor((carousel.wallpapers.length - 1) / 2),
+                           offset - Math.floor(carousel.wallpapers.length / 2))
+                : 0
+            selectedAmount: emphasis
             selectedScale: carousel.selectedScale
-            visible: offset >= -carousel.leftVisible && offset <= carousel.rightVisible
+            visible: opacity > 0
+            x: (carousel.width - width) / 2 + offset * (width + carousel.cardSpacing * carousel.cardFit)
             y: (carousel.height - height) / 2
 
-            Component.onCompleted: {
-                x = targetX;
-                positioned = true;
-            }
-            onTargetXChanged: {
-                if (!positioned)
-                    return;
-
-                movement.stop();
-                const wraps = carousel.loop && Math.abs(targetX - x) > step * carousel.wallpapers.length / 2;
-                if (wraps || !visible || animationDuration === 0) {
-                    x = targetX;
-                } else {
-                    movement.to = targetX;
-                    movement.start();
-                }
-            }
-
-            NumberAnimation {
-                id: movement
-
-                target: slot
-                property: "x"
-                duration: slot.animationDuration
-                easing.type: Easing.InOutCubic
-            }
-
             MouseArea {
+                id: pointer
+
                 anchors.fill: parent
-                onClicked: carousel.selectCard(slot.wallpaperIndex)
+                hoverEnabled: true
+                cursorShape: slot.position === carousel.centerSlot ? Qt.ArrowCursor : Qt.PointingHandCursor
+                onClicked: carousel.selectCard(slot.wallpaperIndex, slot.position - carousel.centerSlot)
             }
         }
     }

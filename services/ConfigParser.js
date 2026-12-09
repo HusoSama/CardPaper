@@ -60,7 +60,7 @@ const defaults = {
     live_preview: true,
     loop: true,
   },
-  appearance: { overlay_height: 60 },
+  appearance: { overlay_height: 60, background_border: true },
   cards: {
     width: 240,
     height: 360,
@@ -97,6 +97,11 @@ const transitions = [
 ];
 
 function validate(config) {
+  const appearance = config.appearance;
+  if (appearance && appearance.background_border === undefined && typeof appearance.blur_border === "boolean") {
+    appearance.background_border = appearance.blur_border;
+  }
+
   for (const [section, settings] of Object.entries(defaults)) {
     if (!config[section]) config[section] = {};
     for (const [key, fallback] of Object.entries(settings)) {

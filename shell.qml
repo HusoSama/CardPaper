@@ -63,7 +63,7 @@ ShellRoot {
         visible: root.targetScreen !== null
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
         WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.namespace: "cardpaper"
+        WlrLayershell.namespace: "cardpaper-tint"
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
         implicitHeight: (screen?.height ?? 0) * (userSettings.config.appearance.overlay_height / 100)
@@ -72,14 +72,18 @@ ShellRoot {
             left: true
             right: true
         }
-        Rectangle {
+        WallpaperBackdrop {
             anchors.fill: parent
-            color: "#40101010"
+            imagePath: carousel.selectedPath
+            videoPoster: carousel.selectedCard?.imagePath === carousel.selectedPath
+                ? (carousel.selectedCard?.posterSource ?? "") : ""
+            outlined: userSettings.config.appearance.background_border
         }
         Carousel {
             id: carousel
 
             anchors.fill: parent
+            anchors.bottomMargin: selectionDetails.visible ? selectionDetails.height + 10 : 0
             config: userSettings.config
             queryComplete: wallpaperService.queryComplete
             originalWallpaper: wallpaperService.originalWallpaper
@@ -93,17 +97,50 @@ ShellRoot {
                     wallpaperService.setWallpaper(path);
             }
         }
-        Text {
+        Rectangle {
+            id: selectionDetails
+
+            readonly property string message: carousel.cancelling ? "Restoring wallpaper…" : (root.backendMessage || wallpaperService.scanMessage || carousel.selectionMessage)
+            readonly property string fileName: carousel.selectedPath.split("/").pop() || ""
+
             anchors.bottom: parent.bottom
+            anchors.bottomMargin: 12
             anchors.horizontalCenter: parent.horizontalCenter
-            bottomPadding: 8
-            width: Math.min(implicitWidth, parent.width - 24)
-            horizontalAlignment: Text.AlignHCenter
-            elide: Text.ElideRight
-            color: "white"
-            style: Text.Outline
-            text: carousel.cancelling ? "Restoring wallpaper…" : (root.backendMessage || wallpaperService.scanMessage || carousel.selectionMessage)
-            visible: text !== ""
+            width: Math.min(480, Math.max(0, parent.width - 32))
+            height: details.implicitHeight + 18
+            color: "#e6191b22"
+            border.color: "#35ffffff"
+            radius: 12
+            visible: parent.height >= 140 && (message !== "" || fileName !== "")
+
+            Column {
+                id: details
+
+                anchors.centerIn: parent
+                width: Math.max(0, parent.width - 28)
+                spacing: 4
+
+                Text {
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideMiddle
+                    textFormat: Text.PlainText
+                    font.pixelSize: 14
+                    font.weight: Font.DemiBold
+                    color: "#f4f5f8"
+                    text: selectionDetails.message || selectionDetails.fileName
+                }
+                Text {
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideRight
+                    font.pixelSize: 11
+                    color: "#bcc1ce"
+                    text: carousel.selectionReady && !carousel.closing
+                        ? "← → Browse     Enter Apply     Esc Back"
+                        : "Esc Back"
+                }
+            }
         }
     }
 }

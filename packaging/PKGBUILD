@@ -7,6 +7,7 @@ arch=('any')
 url='https://github.com/HusoSama/CardPaper'
 license=('MIT')
 depends=('awww>=0.12.1' 'quickshell' 'qt6-imageformats' 'findutils' 'coreutils')
+optdepends=('ffmpeg: video thumbnails' 'mpvpaper>=1.9: video wallpaper playback' 'systemd: user services for video playback')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$_releasever.tar.gz")
 # Replace after the release tag exists, before submitting to the AUR.
 sha256sums=('SKIP')

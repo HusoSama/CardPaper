@@ -24,8 +24,9 @@ for directory in backends components config services; do
 done
 
 for file in shell.qml VERSION backends/AwwwBackend.qml backends/AwwwQuery.js \
-    components/Carousel.qml components/WallpaperCard.qml config/cardpaper.conf \
-    services/ConfigParser.js services/ConfigService.qml services/WallpaperService.qml; do
+    components/Carousel.qml components/WallpaperBackdrop.qml components/WallpaperCard.qml config/cardpaper.conf \
+    services/Media.js services/ConfigParser.js services/ConfigService.qml services/WallpaperService.qml; do
     copy_file "$file" 644 "$file"
 done
+copy_file backends/video-wallpaper 755 backends/video-wallpaper
 copy_file cardpaper 755 scripts/cardpaper

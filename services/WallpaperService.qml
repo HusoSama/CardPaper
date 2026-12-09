@@ -3,12 +3,15 @@ import Quickshell
 import Quickshell.Io
 import "../backends"
 import "ConfigParser.js" as Settings
+import "Media.js" as Media
 
 Item {
     id: root
 
     readonly property bool queryComplete: backend.queryComplete
     property int scanRevision: 0
+    property bool videoAvailable: false
+    property bool videoToolsChecked: false
     property string output: ""
     property string scanMessage: "Scanning wallpapers…"
     property var config: ({})
@@ -32,7 +35,7 @@ Item {
         Qt.callLater(scan);
     }
     function scan() {
-        if (scanner.running)
+        if (scanner.running || !videoToolsChecked)
             return;
 
         if (!wallpaperPath.trim()) {
@@ -50,7 +53,12 @@ Item {
             args.push("-maxdepth", "1");
         }
 
-        args.push("-type", "f", "(", "-iname", "*.jpg", "-o", "-iname", "*.jpeg", "-o", "-iname", "*.png", "-o", "-iname", "*.webp", ")", "-print0");
+        args.push("-type", "f", "(", "-iname", "*.jpg", "-o", "-iname", "*.jpeg", "-o", "-iname", "*.png", "-o", "-iname", "*.webp");
+        if (videoAvailable) {
+            for (const extension of Media.videoExtensions)
+                args.push("-o", "-iname", "*." + extension);
+        }
+        args.push(")", "-print0");
 
         scanner.revision = scanRevision;
         scanner.command = args;
@@ -78,6 +86,15 @@ Item {
 
         onFailed: message => root.failed(message)
         onFinished: root.finished()
+    }
+    Process {
+        command: ["timeout", "-k", "1s", "2s", "/bin/sh", decodeURIComponent(Qt.resolvedUrl("../backends/video-wallpaper").toString().slice(7)), "available", ""]
+        running: true
+        onExited: (code, status) => {
+            root.videoAvailable = code === 0 && status === 0;
+            root.videoToolsChecked = true;
+            root.requestScan();
+        }
     }
     Process {
         id: scanner

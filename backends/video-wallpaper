@@ -1,0 +1,95 @@
+#!/bin/sh
+set -eu
+
+action=$1
+output=$2
+shift 2
+
+case "$action" in
+    available)
+        command -v ffmpeg >/dev/null && command -v mpvpaper >/dev/null &&
+            command -v systemd-run >/dev/null && command -v systemctl >/dev/null &&
+            mpvpaper --help 2>&1 | grep -q -- "--layer"
+        exit
+        ;;
+esac
+
+if [ -z "${XDG_RUNTIME_DIR:-}" ] || [ -z "$output" ]; then
+    [ "$action" = query ] && exit 0
+    [ "$action" != image ] || exec awww "$@"
+    printf '%s\n' 'A Wayland output and XDG_RUNTIME_DIR are required for video wallpapers.' >&2
+    exit 1
+fi
+
+key=$(printf '%s\0%s' "${WAYLAND_DISPLAY:-}" "$output" | sha256sum)
+key=${key%% *}
+directory=$XDG_RUNTIME_DIR/cardpaper-video
+state=$directory/$key
+unit=cardpaper-video-$key.service
+
+if [ "$action" = query ]; then
+    if [ -f "$state" ] && systemctl --user is-active --quiet "$unit"; then
+        cat -- "$state"
+    fi
+    exit 0
+fi
+
+stop_video() {
+    if [ -f "$state" ]; then
+        if systemctl --user is-active --quiet "$unit"; then
+            systemctl --user stop "$unit" || return
+        fi
+        rm -f -- "$state"
+    fi
+}
+
+if [ "$action" = image ]; then
+    awww "$@"
+    stop_video
+    exit
+fi
+
+[ "$action" = play ] || exit 2
+player=$(command -v mpvpaper) || {
+    printf '%s\n' 'Install mpvpaper to apply video wallpapers.' >&2
+    exit 1
+}
+[ -n "${WAYLAND_DISPLAY:-}" ] || exit 1
+umask 077
+mkdir -p -- "$directory"
+
+start_video() {
+    case "$1" in
+        *.[mM][pP]4|*.[mM][oO][vV]) format=mov ;;
+        *.[wW][eE][bB][mM]|*.[mM][kK][vV]) format=matroska ;;
+        *) return 1 ;;
+    esac
+    systemd-run --user --quiet --collect --expand-environment=no --unit="$unit" \
+        --property=Type=exec --property=TimeoutStopSec=2s \
+        "--setenv=WAYLAND_DISPLAY=$WAYLAND_DISPLAY" -- \
+        "$player" --layer bottom -o "config=no ytdl=no no-audio loop-file=inf panscan=1 demuxer=lavf demuxer-lavf-format=$format" -- "$output" "$1" || return
+    sleep 0.2
+    if ! systemctl --user is-active --quiet "$unit"; then
+        printf '%s\n' 'mpvpaper exited during startup.' >&2
+        return 1
+    fi
+}
+
+# Keep a copy until the replacement service has started successfully.
+previous=
+if [ -f "$state" ] && systemctl --user is-active --quiet "$unit"; then
+    previous=$(cat -- "$state"; printf .)
+    previous=${previous%.}
+fi
+next=$(mktemp "$directory/.next.XXXXXX")
+trap 'rm -f -- "$next"' EXIT
+printf '%s' "$1" > "$next"
+stop_video
+if start_video "$1"; then
+    mv -f -- "$next" "$state"
+else
+    if [ -n "$previous" ] && start_video "$previous"; then
+        printf '%s' "$previous" > "$state"
+    fi
+    exit 1
+fi

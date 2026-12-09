@@ -1,110 +1,95 @@
 # CardPaper
 
-CardPaper is a keyboard-oriented wallpaper picker for Hyprland. It opens a horizontal carousel of animated wallpaper cards and uses awww to apply and restore wallpapers.
+CardPaper is a keyboard-friendly wallpaper picker for Hyprland. Browse photos and videos in an animated carousel, preview them on your desktop, and press Enter to keep one or Escape to restore the wallpaper you started with.
 
 ## Features
 
-- Live previews, confirmation and Escape to restore the starting wallpaper.
-- Keyboard navigation, mouse wheel and clickable cards.
-- Optional looping and recursive discovery of JPG, JPEG, PNG and WebP images.
-- Asynchronous, size-limited thumbnails for the visible cards and their immediate neighbors.
-- A Hyprland-style configuration file with live reload for appearance and navigation.
-- Per-user installation and a `cardpaper` command that works from any directory.
-
-## Dependencies
-
-The initial targets are Arch Linux and CachyOS, running Hyprland under Wayland. Use Quickshell with the Wayland layer-shell backend and a Qt version that matches its build. The launcher looks for `qs`, `quickshell` and `noctalia-qs`. Set `CARDPAPER_QS` to an executable path or command name to select a specific installation. CLI detection checks the program identity and launch options. Qt compatibility still depends on the local installation.
-
-Install awww 0.12.1 or newer, the Qt image format plugins for WebP (`qt6-imageformats` on Arch), GNU findutils, GNU coreutils and a POSIX shell. Use the Quickshell package appropriate to your system and keep any existing noctalia-qs installation that provides a compatible CLI.
+- JPG, JPEG, PNG and WebP wallpapers through awww.
+- MP4, WebM, MKV and MOV wallpapers through optional mpvpaper support. Videos loop without audio and use a decoded frame for the card thumbnail.
+- Keyboard, mouse wheel, touchpad and click navigation. Cards and spacing scale to fit the configured visible count.
+- A translucent backdrop that transitions to the selected wallpaper's dominant color, with an optional outline.
+- Recursive scanning, live configuration reload, and per-user installation.
 
 ## Installation
 
-From a checkout or an extracted release archive, run the installer as your regular user.
+CardPaper targets Hyprland on Arch Linux and CachyOS. Install awww 0.12.1 or newer, Quickshell with Wayland layer-shell support, Qt image format plugins (`qt6-imageformats` on Arch), GNU findutils and GNU coreutils. The launcher accepts `qs`, `quickshell` or `noctalia-qs`. Set `CARDPAPER_QS` to choose a particular executable.
+
+For video wallpapers, also install FFmpeg and mpvpaper 1.9 or newer. Video playback uses a running systemd user manager and a CardPaper-managed mpvpaper service for the selected output. [mpvpaper documentation](https://github.com/GhostNaN/mpvpaper)
+
+Install the current development checkout as your regular user:
 
 ```sh
+git clone https://github.com/HusoSama/CardPaper.git
+cd CardPaper
 ./scripts/install.sh
-cardpaper --version
 ```
 
-Application files go to `${XDG_DATA_HOME:-$HOME/.local/share}/cardpaper` and the command link goes to `$HOME/.local/bin/cardpaper`. Add `$HOME/.local/bin` to your **session** PATH or invoke that absolute path. The installer seeds missing settings at `${XDG_CONFIG_HOME:-$HOME/.config}/cardpaper/cardpaper.conf`. Running it again updates application files and preserves your settings. Relative XDG paths are ignored.
-
-To run from source without installing, use `qs --no-duplicate --path /absolute/path/to/CardPaper/shell.qml`. The proposed Arch package recipe is in [packaging/PKGBUILD](packaging/PKGBUILD). Its release-source checksum must be filled in before AUR submission.
+Rerun `./scripts/install.sh` after updating the checkout. Installation preserves your existing config and installs the launcher at `~/.local/bin/cardpaper`. From a checkout, you can also run `qs --no-duplicate --path "$PWD/shell.qml"` without installing.
 
 ## Usage
 
-Start `awww-daemon` in your Hyprland session if it is not already running. Check that `awww query --json` returns the current state for your monitor. Set `general.wallpaper_path` to your image directory, then launch `cardpaper`.
+Start `awww-daemon` in your Hyprland session if it is not already running. Set `general.wallpaper_path` to your collection in `${XDG_CONFIG_HOME:-$HOME/.config}/cardpaper/cardpaper.conf`, then launch `cardpaper` or `~/.local/bin/cardpaper`.
 
 | Input | Action |
 | --- | --- |
-| Left or Right arrow | Navigate the carousel |
-| Mouse wheel or touchpad scroll | Navigate the carousel |
-| Click a card | Select and optionally preview it |
-| Enter | Keep the selected wallpaper and close |
-| Escape | Cancel, restore the initial wallpaper if a change was attempted, and close |
+| Left or Right, mouse wheel, touchpad scroll | Browse cards |
+| Click a card | Select it and preview it on the desktop when live preview is enabled |
+| Enter | Apply the selected wallpaper and close |
+| Escape | Restore the starting wallpaper if it changed and close |
 
-If restoration fails, CardPaper reports the error in the terminal and closes. If it cannot read a restorable awww state on startup, it allows browsing and Escape while leaving the wallpaper untouched. Confirmation becomes available once the selected thumbnail decodes.
+The picker opens on the current wallpaper if it finds it in the collection. Otherwise, it selects the first item. Videos remain active after confirmation for the current Wayland session. Escape can restore still wallpapers, solid colors reported by awww, and videos started by CardPaper.
 
 ## Configuration
 
-Start with the [bundled configuration](config/cardpaper.conf). The XDG user file takes priority. When it is absent or unreadable, CardPaper uses the bundled file. Invalid active fields revert to code defaults. Use one `key = value` entry per line within `section { ... }`, and start comment lines with `#`.
+The [bundled configuration](config/cardpaper.conf) provides these values for fresh installations. Settings in an existing user config take precedence. Add one setting per line inside its section and use `#` for comments.
 
 | Section | Setting | Bundled value and behavior |
 | --- | --- | --- |
-| `general` | `wallpaper_path` | `~/Pictures/Wallpaper`. Relative paths resolve from your home directory. |
-| `general` | `recursive_scan` | `true`. Include subdirectories. |
-| `general` | `live_preview` | `true`. Apply selections while browsing. |
-| `general` | `loop` | `false`. At the ends, the carousel leaves empty space on the side with no more cards. Set to `true` to wrap. |
-| `appearance` | `overlay_height` | `60`. Percentage of monitor height, from 1 to 100. |
-| `cards` | `width`, `height`, `spacing`, `border_radius` | `240`, `360`, `60`, `16` logical pixels. |
-| `cards` | `rotation`, `selected_scale` | `8` degrees and `1.2` scale factor. |
-| `cards` | `visible_count` | `5`. Valid from 1 to 31. An even count allows one extra card on the right. |
+| `general` | `wallpaper_path` | `~/Pictures/Wallpaper`. Relative paths resolve from the home directory. |
+| `general` | `recursive_scan`, `live_preview`, `loop` | All `true`. Include subdirectories, preview selections on the desktop, and wrap at the ends. |
+| `appearance` | `overlay_height` | `60` percent of screen height. |
+| `appearance` | `background_border` | `true`. Set to `false` to fade the backdrop at the top and bottom edges. Earlier configs can still use `blur_border`. |
+| `cards` | `width`, `height`, `spacing`, `border_radius` | `240`, `360`, `60`, `16` logical pixels before fitting. |
+| `cards` | `rotation`, `selected_scale` | `8` degrees and `1.2×`. |
+| `cards` | `visible_count` | `7`. Accepts 1 to 31. An even count fits one extra card on the right. |
 | `animations` | `enabled`, `duration` | `true`, `350` ms. |
 | `controls` | `scroll_delay` | `350` ms between wheel actions. |
-| `backend` | `namespace` | Empty for the default awww daemon. Set the same namespace on CardPaper and awww-daemon, then reopen CardPaper. |
-| `backend` | `transition_type`, `transition_duration` | `fade`, `350` ms. See `awww img --help` for valid transition names. |
+| `backend` | `namespace` | Empty for the default awww daemon. Match any custom namespace used by awww-daemon. |
+| `backend` | `transition_type`, `transition_duration` | `fade`, `350` ms for awww. |
 
-CardPaper 0.1.0-rc.1 ignores the legacy keys `appearance.background_opacity`, `appearance.blur_enabled`, `appearance.blur_size`, `appearance.blur_fade`, and `backend.provider`. Existing configs can keep them. To configure blur through Hyprland, use the `cardpaper` layer namespace.
+## Hyprland keybinding
 
-## Hyprland integration
-
-Choose the example that matches your Hyprland configuration. The daemon startup line is needed only if your session has no existing awww daemon. Avoid having two wallpaper managers update the same output concurrently.
-
-### Traditional `hyprland.conf`
+For `hyprland.conf`:
 
 ```ini
 exec-once = awww-daemon
-bind = SUPER, W, exec, cardpaper
+bind = SUPER, W, exec, ~/.local/bin/cardpaper
 ```
 
-### Lua `hyprland.lua`
+For `hyprland.lua`:
 
 ```lua
 hl.on("hyprland.start", function()
     hl.exec_cmd("awww-daemon")
 end)
-hl.bind("SUPER + SHIFT + W", hl.dsp.exec_cmd("cardpaper"))
+hl.bind("SUPER + W", hl.dsp.exec_cmd("~/.local/bin/cardpaper"))
 ```
 
-If the keybind environment lacks `~/.local/bin`, replace `"cardpaper"` with `os.getenv("HOME") .. "/.local/bin/cardpaper"`. For a separate daemon namespace, use e.g. `awww-daemon --namespace wallpapers`, set `backend.namespace = wallpapers` inside the `backend` section and diagnose it with `awww query --json --namespace wallpapers`. See the Hyprland documentation for [autostart](https://wiki.hypr.land/configuring/core/autostart/) and [binds](https://wiki.hypr.land/0.55.0/configuring/basics/binds/).
+Use one daemon startup entry. The picker uses the layer namespace `cardpaper-tint`.
 
 ## Troubleshooting
 
-- **Missing dependencies or CLI errors** Run `cardpaper --check-dependencies` and `qs --version`. If Quickshell reports a Qt build mismatch, use a compatible Quickshell build selected through `CARDPAPER_QS`.
-- **Wayland socket unavailable** Launch from inside the Hyprland session so `WAYLAND_DISPLAY` and `XDG_RUNTIME_DIR` refer to that session.
-- **awww unavailable** Run `awww query --json` with the configured namespace. Confirm the daemon is running in the same session and that the output appears in the response.
-- **Empty carousel** Verify the directory, read access, filename extensions and `recursive_scan` setting. A corrupt or unsupported thumbnail shows an error when selected and cannot be applied.
-- **Restore error** Check the terminal for the awww error and verify the original image is still readable. If the daemon stopped, restart it and apply your image manually when it is available again.
+- **No video cards** Check `ffmpeg -version` and `mpvpaper --help`. CardPaper scans for videos when FFmpeg and a version of mpvpaper with layer selection are available. Check `systemctl --user status` if a card appears but playback fails.
+- **Desktop preview unavailable** Run `awww query --json` inside the Hyprland session and check that it reports the target output. For a custom awww socket, add `--namespace NAME`.
+- **Empty carousel** Check the wallpaper path, file permissions and supported formats. A file whose thumbnail cannot be decoded cannot be applied.
+- **Launcher errors** Run `~/.local/bin/cardpaper --check-dependencies` to verify the base tools. For a Qt build mismatch, set `CARDPAPER_QS` to a compatible Quickshell executable.
 
-## Known limitations
-
-Each session targets the output on which CardPaper opens, selected as Quickshell’s first listed screen. Other outputs are left alone. Changing the target monitor in the app is outside this prerelease. A forced process kill, compositor crash, or daemon that becomes unavailable can prevent restoration. Preview and confirmation require a recognized initial state from awww. Blur depends on your Hyprland configuration. Manual QA covered a single 1920×1080 monitor at 165 Hz and scale 1.0 on CachyOS with Hyprland 0.57.2 and awww 0.12.1. The tested noctalia-qs build used Qt 6.11.2 at build time and Qt 6.12.1 at runtime.
-
-Manual coverage is pending for physical multi-monitor setups, mixed resolutions and refresh rates, fractional scaling, 1440p and 4K, other distributions, a matching Qt/Quickshell runtime, long-duration memory behavior, GPU and VRAM usage, upgrades between releases, and interactive restoration from a solid color or with a custom awww namespace. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for verification details and release blockers.
+CardPaper targets the first output reported by Quickshell. It manages playback for that output and recognizes videos launched by CardPaper. Restoration can fail if the compositor or wallpaper process stops. See [PROJECT_STATUS.md](PROJECT_STATUS.md) for the prerelease verification history.
 
 ## Uninstallation
 
-From the source checkout or release archive, run `./scripts/uninstall.sh` with the same XDG environment used for installation. It removes the user-installed application and launcher and preserves the user config. When testing a locally built package, use `sudo pacman -R cardpaper` to remove the package.
+Run `./scripts/uninstall.sh` from the checkout with the same XDG environment used for installation. The installer and uninstaller preserve user settings.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for test commands and review guidelines. CardPaper uses the [MIT License](LICENSE).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the test commands. CardPaper uses the [MIT License](LICENSE).
