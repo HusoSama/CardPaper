@@ -6,6 +6,10 @@ Manual QA covered one CachyOS desktop. Stable release readiness depends on inter
 
 CardPaper is a keyboard- and mouse-driven wallpaper picker for Hyprland. The QML overlay handles the carousel and input. ConfigService reads Hyprland-style settings, WallpaperService scans for images, and AwwwBackend queries, previews, confirms, and restores wallpapers.
 
+## Unreleased changes
+
+The development checkout adds persistent collections and favorites, animated heart feedback, and per-output video restoration at login. Offscreen checks covered saving and reopening collections and favorites, keeping a removed favorite visible during its animation, and clearing it afterward. The video restore helper was checked with a simulated player. Visual verification in Hyprland and a reboot test of the saved-video workflow are still pending.
+
 ## Release candidate
 
 - CardPaper scopes wallpaper operations to the overlay output and awww namespace. Escape takes priority over queued previews and confirmation. Failures are reported, and the overlay closes after a restoration attempt.

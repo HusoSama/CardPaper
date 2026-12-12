@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Create and edit named wallpaper collections, browse them vertically, and toggle favorites on the focused card with F.
+- Show the active collection above the carousel and the focused card’s favorite action in the footer. Video cards use a play icon.
+- Animate favorite changes with a pink heart and three expanding rings. Removing a favorite splits the heart before the card leaves the favorites view.
+- Smooth horizontal card movement and add a directional transition between collections.
+- Remember confirmed videos per output and restore them at login with the optional Hyprland startup entry.
+
 ## [0.1.0-rc.1]
 
 - First public release candidate with a keyboard- and mouse-driven animated carousel.

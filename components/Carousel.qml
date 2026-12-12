@@ -7,6 +7,7 @@ Item {
     id: carousel
 
     property int animationDuration: (config.animations?.enabled ?? Settings.defaults.animations.enabled) ? (config.animations?.duration ?? Settings.defaults.animations.duration) : 0
+    readonly property int favoriteDuration: animationDuration > 0 ? Math.max(480, Math.min(800, animationDuration * 2)) : 0
     property int cardHeight: config.cards?.height ?? Settings.defaults.cards.height
     property int cardRadius: config.cards?.border_radius ?? Settings.defaults.cards.border_radius
     property real cardRotation: config.cards?.rotation ?? Settings.defaults.cards.rotation
@@ -47,6 +48,10 @@ Item {
                         (height - 2 * verticalPadding) / requiredHeight);
     }
 
+    property var favorites: []
+    signal favoriteRequested
+    signal collectionStep(int step)
+    signal editRequested(bool rename)
     signal cancelled
     signal confirmed(string path)
     signal wallpaperSelected(string path)
@@ -186,6 +191,28 @@ Item {
         updateSelection();
         forceActiveFocus();
     }
+    Keys.onPressed: event => {
+        if (closing)
+            return;
+        if (event.modifiers === Qt.ControlModifier && event.key === Qt.Key_G) {
+            if (!event.isAutoRepeat)
+                editRequested(false);
+        } else if (event.modifiers !== Qt.NoModifier) {
+            return;
+        } else if (event.key === Qt.Key_F) {
+            if (!event.isAutoRepeat)
+                favoriteRequested();
+        } else if (event.key === Qt.Key_Up || event.key === Qt.Key_W) {
+            collectionStep(-1);
+        } else if (event.key === Qt.Key_Down || event.key === Qt.Key_S) {
+            collectionStep(1);
+        } else if (event.key === Qt.Key_F2) {
+            editRequested(true);
+        } else {
+            return;
+        }
+        event.accepted = true;
+    }
     Keys.onEnterPressed: confirmSelection()
     Keys.onEscapePressed: cancelSelection()
     Keys.onLeftPressed: previous()
@@ -204,7 +231,7 @@ Item {
         target: carousel
         property: "visualCenter"
         duration: carousel.animationDuration
-        easing.type: Easing.InOutCubic
+        easing.type: Easing.OutCubic
         onFinished: carousel.updateWindow()
     }
     Timer {
@@ -263,6 +290,7 @@ Item {
             cardRotation: Math.max(-1, Math.min(1, offset)) * carousel.cardRotation
             cardWidth: carousel.cardWidth * carousel.cardFit
             hovered: pointer.containsMouse && !slide.running
+            favorite: carousel.favorites.includes(path)
             imagePath: path
             opacity: Math.max(0, 1 - Math.max(edgeDistance, loopEdgeDistance))
             readonly property real loopEdgeDistance: carousel.loop

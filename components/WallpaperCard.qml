@@ -12,6 +12,14 @@ Rectangle {
     property real cardRadius: 16
     property real cardRotation: 0
     property real cardWidth: 240
+    function animateFavorite(removing, duration) {
+        pulse.stop();
+        badge.breaking = removing;
+        pulse.duration = duration;
+        pulse.restart();
+    }
+
+    property bool favorite: false
     property bool hovered: false
     readonly property int imageStatus: posterFailed ? Image.Error : thumbnail.status
     readonly property string containerFormat: Media.videoFormat(imagePath)
@@ -87,7 +95,7 @@ Rectangle {
 
             anchors.centerIn: parent
             color: "white"
-            text: "Video"
+            text: "▶"
         }
     }
     Rectangle {
@@ -96,6 +104,74 @@ Rectangle {
         radius: card.radius
         border.width: Math.min(1.5, card.width * 0.025)
         border.color: Qt.rgba(0.93, 0.96, 1, 0.18 + 0.48 * card.selectedAmount + 0.18 * (card.hovered ? 1 - card.selectedAmount : 0))
+    }
+    Rectangle {
+        id: badge
+        property real progress: 1
+        property bool breaking: false
+        readonly property color accent: "#ff6588"
+        anchors.top: parent.top
+        anchors.right: parent.right
+        anchors.margins: 9
+        visible: card.favorite || pulse.running
+        radius: 5
+        color: "#d216181e"
+        width: 26
+        height: 23
+        opacity: breaking && pulse.running ? Math.min(1, (1 - progress) * 4) : 1
+
+        NumberAnimation {
+            id: pulse
+            target: badge
+            property: "progress"
+            from: 0
+            to: 1
+        }
+        Repeater {
+            model: 3
+            Rectangle {
+                required property int index
+                readonly property real phase: (badge.progress - index * 0.14) / 0.72
+                anchors.centerIn: parent
+                width: 12 + 34 * Math.max(0, phase)
+                height: width
+                radius: width / 2
+                color: "transparent"
+                border.color: badge.accent
+                opacity: pulse.running && phase >= 0 ? Math.max(0, 0.75 * (1 - phase)) : 0
+            }
+        }
+        Canvas {
+            id: heart
+            anchors.centerIn: parent
+            width: 22
+            height: 20
+            readonly property real split: badge.breaking && pulse.running
+                ? Math.min(1, badge.progress * 5) : 0
+            scale: pulse.running ? 1 + 0.18 * Math.sin(Math.min(1, badge.progress * 2) * Math.PI) : 1
+            onSplitChanged: requestPaint()
+            onPaint: {
+                const ctx = getContext("2d");
+                ctx.clearRect(0, 0, width, height);
+                ctx.fillStyle = badge.accent;
+                for (const left of [true, false]) {
+                    ctx.save();
+                    ctx.translate(left ? -2 * split : 2 * split, left ? 0 : split);
+                    ctx.beginPath();
+                    ctx.moveTo(11, 6);
+                    if (left)
+                        ctx.bezierCurveTo(3, -3, -3, 7, 11, 17);
+                    else
+                        ctx.bezierCurveTo(19, -3, 25, 7, 11, 17);
+                    ctx.lineTo(10, 13);
+                    ctx.lineTo(12, 11);
+                    ctx.lineTo(10, 9);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.restore();
+                }
+            }
+        }
     }
     Rectangle {
         id: roundedMask

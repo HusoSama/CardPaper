@@ -12,6 +12,7 @@ https://github.com/user-attachments/assets/8b250e0a-1a3d-4fd9-8fd0-bd0280dc7ba9
 
 - JPG, JPEG, PNG and WebP wallpapers through awww.
 - MP4, WebM, MKV and MOV wallpapers through optional mpvpaper support. Videos loop without audio and use a decoded frame for the card thumbnail.
+- Named collections and a dedicated favorites view. A pink heart marks favorites, and a ▶ badge marks video cards.
 - Keyboard, mouse wheel, touchpad and click navigation. Cards and spacing scale to fit the configured visible count.
 - A translucent backdrop that transitions to the selected wallpaper's dominant color, with an optional outline.
 - Recursive scanning, live configuration reload, and per-user installation.
@@ -35,16 +36,24 @@ Rerun `./scripts/install.sh` after updating the checkout. Installation preserves
 
 ## Usage
 
-Start `awww-daemon` in your Hyprland session if it is not already running. Set `general.wallpaper_path` to your collection in `${XDG_CONFIG_HOME:-$HOME/.config}/cardpaper/cardpaper.conf`, then launch `cardpaper` or `~/.local/bin/cardpaper`.
+Start `awww-daemon` in your Hyprland session if it is not already running. Set `general.wallpaper_path` to your wallpaper directory in `${XDG_CONFIG_HOME:-$HOME/.config}/cardpaper/cardpaper.conf`, then launch `cardpaper` or `~/.local/bin/cardpaper`.
 
 | Input | Action |
 | --- | --- |
 | Left or Right, mouse wheel, touchpad scroll | Browse cards |
 | Click a card | Select it and preview it on the desktop when live preview is enabled |
+| Up / W or Down / S | Move between favorites, the full library, and your collections |
+| F | Add the focused card to favorites or remove it. The footer shows the available action. |
+| Ctrl + G | Create a collection and choose its wallpapers |
+| F2 | Rename the selected user collection or edit its contents |
 | Enter | Apply the selected wallpaper and close |
 | Escape | Restore the starting wallpaper if it changed and close |
 
-The picker opens on the current wallpaper if it finds it in the collection. Otherwise, it selects the first item. Videos remain active after confirmation for the current Wayland session. Escape can restore still wallpapers, solid colors reported by awww, and videos started by CardPaper.
+The picker opens in **All wallpapers**, with the current wallpaper selected when available. Press Up to reach **Favoriler** (favorites), or Down to reach your first user collection. If you have no user collections, pressing Down from **All wallpapers** opens the creation dialog. The focused card is preselected. Enter a name, check the wallpapers you want, and save. The active collection name appears above the carousel. Favorites has a fixed name.
+
+Pressing F updates membership immediately. With animations enabled, the heart pulses when added and splits when removed, with three expanding rings. In the favorites view, a removed card stays visible until its animation finishes. CardPaper saves favorites and collection membership in `${XDG_CONFIG_HOME:-$HOME/.config}/cardpaper/collections.ini`.
+
+Enter confirms the wallpaper for the current output. Confirming a video saves its path for the next login. Confirming a still image clears the saved video for that output. Escape restores the starting image, awww color, or CardPaper video after a preview.
 
 ## Configuration
 
@@ -80,6 +89,7 @@ For `hyprland.conf`:
 
 ```ini
 exec-once = awww-daemon
+exec-once = ~/.local/share/cardpaper/backends/video-wallpaper restore-saved
 bind = SUPER, W, exec, ~/.local/bin/cardpaper
 ```
 
@@ -88,11 +98,12 @@ For `hyprland.lua`:
 ```lua
 hl.on("hyprland.start", function()
     hl.exec_cmd("awww-daemon")
+    hl.exec_cmd("~/.local/share/cardpaper/backends/video-wallpaper restore-saved")
 end)
 hl.bind("SUPER + W", hl.dsp.exec_cmd("~/.local/bin/cardpaper"))
 ```
 
-Use one daemon startup entry. The picker uses the layer namespace `cardpaper-tint`.
+The optional `restore-saved` startup entry resumes confirmed videos after login or reboot. The examples use the default per-user installation path. If you set `XDG_DATA_HOME`, use the helper under `$XDG_DATA_HOME/cardpaper/backends/`. Keep the video file at its saved path. Use one daemon startup entry. The picker uses the layer namespace `cardpaper-tint`.
 
 ## Troubleshooting
 

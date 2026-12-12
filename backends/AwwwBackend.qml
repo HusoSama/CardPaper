@@ -93,7 +93,9 @@ Item {
         }
 
         if (request.image && request.image === currentWallpaper) {
-            if (request.type !== "preview")
+            if (request.type === "confirm")
+                remember(request.image);
+            else if (request.type === "restore")
                 finished();
             return;
         }
@@ -128,10 +130,26 @@ Item {
             const details = setterError.text.trim() || (exitCode === 124 ? "command timed out" : "wallpaper command exited with code " + exitCode);
             failed((request.type === "restore" ? "Could not restore the original wallpaper: " : "Could not update the wallpaper: ") + details);
         }
-        if (request.type === "restore" || (success && request.type === "confirm"))
+        if (success && request.type === "confirm")
+            remember(request.image);
+        else if (request.type === "restore")
             finished();
     }
 
+    function remember(path) {
+        saveSelection.command = videoCommand(3, "remember", [Media.isVideo(path) ? path : ""]);
+        saveSelection.running = true;
+    }
+
+    Process {
+        id: saveSelection
+        onExited: (code, status) => {
+            if (code === 0 && status === 0)
+                backend.finished();
+            else
+                backend.failed("Could not save the wallpaper selection for the next login.");
+        }
+    }
     Process {
         id: setter
 

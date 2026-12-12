@@ -2,8 +2,34 @@
 set -eu
 
 action=$1
+saved=${XDG_STATE_HOME:-$HOME/.local/state}/cardpaper/videos
+if [ "$action" = restore-saved ]; then
+    for entry in "$saved"/*; do
+        [ -f "$entry" ] || continue
+        path=$(cat -- "$entry"; printf .)
+        path=${path%.}
+        [ -f "$path" ] || continue
+        /bin/sh "$0" play "${entry##*/}" "$path" || continue
+    done
+    exit 0
+fi
 output=$2
 shift 2
+
+if [ "$action" = remember ]; then
+    case "$output" in ''|.*|*/*) exit 1 ;; esac
+    if [ -z "$1" ]; then
+        rm -f -- "$saved/$output"
+    else
+        umask 077
+        mkdir -p -- "$saved"
+        temp=$(mktemp "$saved/.next.XXXXXX")
+        trap 'rm -f -- "$temp"' EXIT
+        printf '%s' "$1" > "$temp"
+        mv -f -- "$temp" "$saved/$output"
+    fi
+    exit 0
+fi
 
 case "$action" in
     available)
