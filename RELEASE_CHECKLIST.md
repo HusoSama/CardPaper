@@ -1,16 +1,15 @@
-# CardPaper v0.1.0-rc.1 checklist
+# CardPaper v0.2.0 checklist
 
 ## Repository and checks
 
-- [x] Set `VERSION` to `0.1.0-rc.1` and the draft PKGBUILD to `0.1.0_rc.1`.
+- [x] Set `VERSION` to `0.2.0` and the draft PKGBUILD to `0.2.0`.
 - [x] Prepare changelog, release notes, install and uninstall instructions, and GitHub templates.
 - [x] Validate package metadata and payload locally.
-- [x] Obtain approval to publish the MIT-licensed prerelease.
 - [ ] Review the final diff and confirm the Actions checks pass on GitHub.
 - [ ] Check that the exact revision has no personal paths, credentials or test artifacts.
-- [x] Obtain authorization to commit, push, and publish the GitHub prerelease.
+- [x] Obtain authorization to commit, push, and publish the GitHub release.
 
-## Manual QA and remaining verification
+## Earlier manual QA and remaining verification
 
 - [x] Complete single-monitor CachyOS QA for source install, arbitrary-directory launch, keyboard and mouse navigation, animation, live preview and image restoration, Lua keybind, workstation restart, daemon autostart, and settings and wallpaper preservation.
 - [x] Remove the unsupported bundled config entries identified in QA.
@@ -18,7 +17,7 @@
 - [ ] Test physical multi-monitor setups, mixed resolutions and refresh rates, fractional scaling, 1440p and 4K displays, and other Linux distributions.
 - [ ] Test interactive solid-color restoration and a custom awww namespace. The mocked runtime suite covers both.
 - [ ] Measure long-duration memory behavior and GPU/VRAM usage. Evaluate rotated card edges while measuring rendering cost.
-- [ ] Test real upgrades between released versions once an earlier release exists.
+- [ ] Test real upgrades between released versions from v0.1.0-rc.1.
 
 ## Manual regression procedure
 
@@ -29,8 +28,8 @@
 5. Use a large real collection and watch startup, scrolling and wrap behavior. Check key repeat and wheel events. Verify single-instance behavior and that any configured compositor blur still applies.
 6. Reinstall over an edited config and uninstall twice. Verify the config contents are preserved. Run a local package installation and removal in the test system when the release archive is available.
 
-## Publish the prerelease
+## Publish the release
 
-Push the reviewed commit and wait for the GitHub Actions `Checks` workflow to succeed on that exact commit. Create and push the annotated `v0.1.0-rc.1` tag for the verified commit, then publish with `gh release create v0.1.0-rc.1 --verify-tag --prerelease --title "CardPaper v0.1.0-rc.1" --notes-file RELEASE_NOTES.md`. Verify that GitHub marks the result as a prerelease.
+Push the reviewed commit and wait for the GitHub Actions `Checks` workflow to succeed on that exact commit. Create and push the annotated `v0.2.0` tag for the verified commit, then publish with `gh release create v0.2.0 --verify-tag --title "CardPaper v0.2.0" --notes-file RELEASE_NOTES.md`. Verify that GitHub marks the result as the latest stable release.
 
-Stable publication and AUR submission require separate approval. Before an AUR submission, verify the source archive and checksum, generate `.SRCINFO`, and run `makepkg --verifysource` and a clean build.
+AUR submission requires separate approval. Before an AUR submission, verify the source archive and checksum, generate `.SRCINFO`, and run `makepkg --verifysource` and a clean build.

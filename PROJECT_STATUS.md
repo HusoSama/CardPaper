@@ -1,16 +1,16 @@
 # CardPaper project status and roadmap
 
-**Version** 0.1.0-rc.1
+**Version** 0.2.0
 
-Manual QA covered one CachyOS desktop. Stable release readiness depends on interactive regression testing with matching Qt and Quickshell versions, and the compatibility checks below.
+Earlier manual QA covered one CachyOS desktop. See below for outstanding compatibility checks.
 
 CardPaper is a keyboard- and mouse-driven wallpaper picker for Hyprland. The QML overlay handles the carousel and input. ConfigService reads Hyprland-style settings, WallpaperService scans for images, and AwwwBackend queries, previews, confirms, and restores wallpapers.
 
-## Unreleased changes
+## Changes in 0.2.0
 
-The development checkout adds persistent collections and favorites, animated heart feedback, and per-output video restoration at login. Offscreen checks covered saving and reopening collections and favorites, keeping a removed favorite visible during its animation, and clearing it afterward. The video restore helper was checked with a simulated player. Visual verification in Hyprland and a reboot test of the saved-video workflow are still pending.
+This release adds persistent collections and favorites, animated heart feedback, and per-output video restoration at login. Offscreen checks covered saving and reopening collections and favorites, keeping a removed favorite visible during its animation, and clearing it afterward. The video restore helper was checked with a simulated player. Visual verification in Hyprland and a reboot test of the saved-video workflow are still pending.
 
-## Release candidate
+## Core features
 
 - CardPaper scopes wallpaper operations to the overlay output and awww namespace. Escape takes priority over queued previews and confirmation. Failures are reported, and the overlay closes after a restoration attempt.
 - The carousel keeps delegates for the visible cards and one neighbor on either side. It decodes thumbnails asynchronously, caps requested dimensions at 2048 × 2048, and blocks application of images that fail to decode.
@@ -21,7 +21,7 @@ The development checkout adds persistent collections and favorites, animated hea
 
 | Scope | Result |
 | --- | --- |
-| Configuration and awww JSON parsing | Five Node.js tests cover bundled config, validation, parsing, and output selection. |
+| Configuration and awww JSON parsing | Six Node.js tests cover bundled config, validation, parsing, and output selection. |
 | Source installation | Isolated HOME and XDG directories and a temporary Unix socket cover installation, launcher errors, repeated updates and uninstall, and configuration preservation. |
 | Offscreen QML | Eighteen scenarios cover configuration, scanning, rapid input, invalid images, and mocked awww operations including multi-output responses, a custom namespace, solid-color restoration, and failure paths. |
 | Large collections | An offscreen 20,000-entry model and a scan of 2,048 links to a valid PNG passed. With `visible_count = 4`, the harness verified at most six card delegates. |

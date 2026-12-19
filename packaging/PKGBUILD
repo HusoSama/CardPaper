@@ -1,5 +1,5 @@
 pkgname=cardpaper
-pkgver=0.1.0_rc.1
+pkgver=0.2.0
 _releasever=${pkgver/_/-}
 pkgrel=1
 pkgdesc='Keyboard-driven wallpaper carousel for Hyprland'

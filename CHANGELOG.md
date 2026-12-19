@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## [0.2.0] - 2026-12-20
+
+- Play looping video wallpapers with mpvpaper and generate thumbnails with FFmpeg.
+- Configure the backdrop and margins, match the backdrop to the selected wallpaper, and show a spinner while applying changes.
 - Create and edit named wallpaper collections, browse them vertically, and toggle favorites on the focused card with F.
 - Show the active collection above the carousel and the focused card’s favorite action in the footer. Video cards use a play icon.
 - Animate favorite changes with a pink heart and three expanding rings. Removing a favorite splits the heart before the card leaves the favorites view.
