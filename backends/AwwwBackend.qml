@@ -12,6 +12,7 @@ Item {
     property string transitionType: "fade"
 
     property bool queryComplete: false
+    readonly property bool busy: activeRequest !== null || setter.running || saveSelection.running
     property var original: null
     property bool imageQueryComplete: false
     property bool videoQueryComplete: false

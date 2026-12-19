@@ -3,6 +3,7 @@ import Quickshell.Wayland
 import QtQuick
 import QtCore
 import "services"
+import "services/Media.js" as Media
 import "components"
 
 ShellRoot {
@@ -19,6 +20,9 @@ ShellRoot {
     property var groups: []
     readonly property string collectionName: collection < 0 ? "Favoriler"
         : collection === 0 ? "All wallpapers" : groups[collection - 1].name
+    readonly property int collectionCount: collection < 0 ? favorites.length
+        : collection === 0 ? wallpaperService.wallpapers.length
+        : (groups[collection - 1]?.paths?.length ?? 0)
     Settings {
         id: storage
         location: Qt.resolvedUrl("file://" + (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")).split("/").map(encodeURIComponent).join("/") + "/cardpaper/collections.ini")
@@ -127,7 +131,7 @@ ShellRoot {
         WlrLayershell.namespace: "cardpaper-tint"
         color: "transparent"
         exclusionMode: ExclusionMode.Ignore
-        readonly property real headingSpace: 30
+        readonly property real headingSpace: 42
         implicitHeight: Math.min(screen?.height ?? 0, (screen?.height ?? 0) * (userSettings.config.appearance.overlay_height / 100) + 2 * headingSpace)
 
         anchors {
@@ -150,19 +154,81 @@ ShellRoot {
             anchors.bottomMargin: overlay.headingSpace
             clip: false
 
-            Text {
+            Rectangle {
+                id: heading
+
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.top
-                anchors.bottomMargin: 4
-                width: parent.width
-                horizontalAlignment: Text.AlignHCenter
-                text: root.collectionName
-                textFormat: Text.PlainText
-                elide: Text.ElideRight
-                color: "#f4f5f8"
-                style: Text.Outline
-                styleColor: "#191b22"
-                font.weight: Font.DemiBold
+                anchors.bottomMargin: 8
+                width: Math.min(parent.width, headingRow.implicitWidth + 28)
+                height: 32
+                radius: height / 2
+                color: "#d912141b"
+                border.width: 1
+                border.color: "#2effffff"
+                opacity: 0
+                transform: Translate {
+                    id: headingSlide
+                    y: -8
+                    Behavior on y { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+                }
+                Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+                Component.onCompleted: {
+                    heading.opacity = 1;
+                    headingSlide.y = 0;
+                }
+
+                Row {
+                    id: headingRow
+
+                    anchors.centerIn: parent
+                    spacing: 10
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "COLLECTION"
+                        color: "#aeb4c2"
+                        font.pixelSize: 10
+                        font.weight: Font.DemiBold
+                        font.letterSpacing: 1.4
+                    }
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 3
+                        height: 3
+                        radius: 1.5
+                        color: "#6f7686"
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.min(implicitWidth, 300)
+                        text: root.collectionName
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+                        color: "#f6f7fb"
+                        font.pixelSize: 16
+                        font.weight: Font.DemiBold
+                    }
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: countLabel.implicitWidth + 14
+                        height: 20
+                        radius: 10
+                        color: "#1cffffff"
+                        border.width: 1
+                        border.color: "#2bffffff"
+
+                        Text {
+                            id: countLabel
+
+                            anchors.centerIn: parent
+                            text: root.collectionCount + (root.collectionCount === 1 ? " wallpaper" : " wallpapers")
+                            color: "#d7dbe4"
+                            font.pixelSize: 11
+                            font.weight: Font.Medium
+                        }
+                    }
+                }
             }
             CollectionEditor {
                 id: editor
@@ -185,6 +251,15 @@ ShellRoot {
                 videoPoster: visible && carousel.selectedCard?.imagePath === carousel.selectedPath
                     ? (carousel.selectedCard?.posterSource ?? "") : ""
                 outlined: userSettings.config.appearance.background_border
+            }
+            Rectangle {
+                anchors.fill: parent
+                visible: userSettings.config.appearance.background_visible
+                gradient: Gradient {
+                    GradientStop { position: 0; color: "#00000000" }
+                    GradientStop { position: 0.74; color: "#00000000" }
+                    GradientStop { position: 1; color: "#66000000" }
+                }
             }
             Carousel {
                 id: carousel
@@ -225,56 +300,169 @@ ShellRoot {
                 }
             }
             Rectangle {
+                id: applyOverlay
+
+                anchors.centerIn: parent
+                width: 62
+                height: 62
+                radius: 31
+                color: "#e612141b"
+                border.width: 1
+                border.color: "#3dffffff"
+                visible: selectionDetails.busyClosing
+                opacity: visible ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+
+                Spinner {
+                    anchors.centerIn: parent
+                    width: 24
+                    height: 24
+                    strokeWidth: 2.2
+                    color: "#f6f7fb"
+                }
+            }
+            Rectangle {
                 id: selectionDetails
 
-                readonly property string message: carousel.cancelling ? "Restoring wallpaper…" : (root.backendMessage || wallpaperService.scanMessage || carousel.selectionMessage || (!carousel.wallpapers.length ? "Collection is empty" : ""))
+                readonly property bool busyClosing: carousel.closing && wallpaperService.applying
+                readonly property bool showSpinner: busyClosing || wallpaperService.applying
+                readonly property string message: carousel.cancelling ? "Restoring wallpaper…" : (carousel.closing ? "Applying wallpaper…" : (root.backendMessage || wallpaperService.scanMessage || carousel.selectionMessage || (!carousel.wallpapers.length ? "Collection is empty" : "")))
                 readonly property string fileName: carousel.selectedPath.split("/").pop() || ""
+                readonly property bool hasFile: message === "" && fileName !== ""
+                readonly property bool isVideo: hasFile && Media.videoFormat(carousel.selectedPath) !== ""
+                readonly property var hints: {
+                    if (carousel.closing)
+                        return [{ keys: "Esc", label: "Back" }];
+                    const items = [];
+                    if (carousel.selectedPath) {
+                        items.push({ keys: "← →", label: "Browse" });
+                        items.push({ keys: "↑ ↓", label: "Collections" });
+                        items.push({ keys: "F", label: root.favorites.includes(carousel.selectedPath)
+                            ? "Remove favorite" : "Add favorite" });
+                        if (carousel.selectionReady)
+                            items.push({ keys: "Enter", label: "Apply" });
+                    } else {
+                        items.push({ keys: "↑ ↓", label: "Collections" });
+                    }
+                    items.push({ keys: "Esc", label: "Back" });
+                    return items;
+                }
 
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: 12
+                anchors.bottomMargin: 14
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: Math.min(560, Math.max(0, parent.width - 32))
-                height: details.implicitHeight + 18
-                color: "#e6191b22"
-                border.color: "#35ffffff"
-                radius: 12
-                visible: parent.height >= 140 && (message !== "" || fileName !== "")
+                width: Math.min(680, Math.max(0, parent.width - 32))
+                height: details.implicitHeight + 26
+                color: "#e612141b"
+                border.color: "#33ffffff"
+                border.width: 1
+                radius: 16
+                visible: parent.height >= 150 && (message !== "" || fileName !== "")
+                opacity: visible ? 1 : 0
+                transform: Translate {
+                    id: detailsSlide
+                    y: selectionDetails.visible ? 0 : 8
+                    Behavior on y { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                }
+                Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
                 Column {
                     id: details
 
                     anchors.centerIn: parent
-                    width: Math.max(0, parent.width - 28)
-                    spacing: 4
+                    width: Math.max(0, parent.width - 36)
+                    spacing: 10
 
-                    Text {
-                        width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        elide: Text.ElideMiddle
-                        textFormat: Text.PlainText
-                        font.pixelSize: 14
-                        font.weight: Font.DemiBold
-                        color: "#f4f5f8"
-                        text: selectionDetails.message || selectionDetails.fileName
-                    }
-                    Text {
-                        width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        wrapMode: Text.Wrap
-                        font.pixelSize: 11
-                        color: "#bcc1ce"
-                        text: {
-                            if (carousel.closing)
-                                return "Esc Back";
-                            const hints = ["↑ ↓ Collections"];
-                            if (carousel.selectedPath) {
-                                hints.unshift("← → Browse");
-                                hints.push(root.favorites.includes(carousel.selectedPath)
-                                    ? "F Remove from favorites" : "F Add to favorites");
-                                if (carousel.selectionReady)
-                                    hints.push("Enter Apply");
+                    Row {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        spacing: 9
+
+                        Spinner {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: selectionDetails.showSpinner
+                            width: 13
+                            height: 13
+                            strokeWidth: 1.6
+                            color: "#f6f7fb"
+                        }
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: selectionDetails.hasFile
+                            width: typeLabel.implicitWidth + 16
+                            height: 22
+                            radius: 11
+                            color: "#1fffffff"
+                            border.width: 1
+                            border.color: "#33ffffff"
+
+                            Text {
+                                id: typeLabel
+
+                                anchors.centerIn: parent
+                                text: selectionDetails.isVideo ? "VIDEO" : "IMAGE"
+                                color: "#e3e6ee"
+                                font.pixelSize: 9
+                                font.weight: Font.DemiBold
+                                font.letterSpacing: 1.2
                             }
-                            return hints.concat(["Esc Back"]).join("     ");
+                        }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Math.min(implicitWidth, 540)
+                            elide: Text.ElideMiddle
+                            textFormat: Text.PlainText
+                            font.pixelSize: 15
+                            font.weight: Font.DemiBold
+                            color: selectionDetails.message ? "#ffd9a8" : "#f6f7fb"
+                            text: selectionDetails.message || selectionDetails.fileName
+                        }
+                    }
+                    Rectangle {
+                        width: parent.width
+                        height: 1
+                        color: "#1fffffff"
+                        visible: selectionDetails.hints.length > 0
+                    }
+                    Row {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        spacing: 16
+
+                        Repeater {
+                            model: selectionDetails.hints
+
+                            Row {
+                                id: hint
+
+                                required property var modelData
+                                spacing: 6
+
+                                Rectangle {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: keyText.implicitWidth + 12
+                                    height: 20
+                                    radius: 5
+                                    color: "#21ffffff"
+                                    border.width: 1
+                                    border.color: "#38ffffff"
+
+                                    Text {
+                                        id: keyText
+
+                                        anchors.centerIn: parent
+                                        text: hint.modelData.keys
+                                        color: "#f0f2f7"
+                                        font.pixelSize: 10
+                                        font.weight: Font.DemiBold
+                                    }
+                                }
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: hint.modelData.label
+                                    color: "#c3c8d4"
+                                    font.pixelSize: 11
+                                    font.weight: Font.Medium
+                                }
+                            }
                         }
                     }
                 }

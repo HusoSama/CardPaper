@@ -9,6 +9,7 @@ Item {
     id: root
 
     readonly property bool queryComplete: backend.queryComplete
+    readonly property bool applying: backend.busy
     property int scanRevision: 0
     property bool videoAvailable: false
     property bool videoToolsChecked: false

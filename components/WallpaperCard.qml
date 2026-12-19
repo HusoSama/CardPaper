@@ -21,6 +21,8 @@ Rectangle {
 
     property bool favorite: false
     property bool hovered: false
+    property real hoverAmount: hovered ? 1 : 0
+    Behavior on hoverAmount { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
     readonly property int imageStatus: posterFailed ? Image.Error : thumbnail.status
     readonly property string containerFormat: Media.videoFormat(imagePath)
     readonly property bool video: containerFormat !== ""
@@ -35,15 +37,35 @@ Rectangle {
     height: cardHeight
     radius: cardRadius
     rotation: cardRotation
-    scale: 1 + selectedAmount * (selectedScale - 1)
+    scale: (1 + selectedAmount * (selectedScale - 1)) * (1 + 0.02 * hoverAmount * (1 - selectedAmount))
     width: cardWidth
     z: selectedAmount
 
     Rectangle {
         anchors.fill: parent
-        anchors.bottomMargin: -Math.min(4, card.height * 0.02)
+        anchors.bottomMargin: -Math.min(8, card.height * 0.03) - 2 * card.hoverAmount
         radius: card.radius
-        color: "#45000000"
+        color: Qt.rgba(0, 0, 0, 0.26 + 0.24 * card.selectedAmount + 0.1 * card.hoverAmount)
+        z: -1
+    }
+    Rectangle {
+        anchors.fill: parent
+        anchors.margins: -4
+        radius: card.radius + 4
+        color: "transparent"
+        border.width: 1
+        border.color: Qt.rgba(1, 1, 1, 0.28 * card.selectedAmount)
+        visible: card.selectedAmount > 0.01
+        z: -1
+    }
+    Rectangle {
+        anchors.fill: parent
+        anchors.margins: -8
+        radius: card.radius + 8
+        color: "transparent"
+        border.width: 1
+        border.color: Qt.rgba(1, 1, 1, 0.1 * card.selectedAmount)
+        visible: card.selectedAmount > 0.01
         z: -1
     }
 
@@ -83,11 +105,13 @@ Rectangle {
     Rectangle {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        anchors.margins: 9
-        width: videoLabel.implicitWidth + 12
-        height: videoLabel.implicitHeight + 6
-        radius: 5
-        color: "#d216181e"
+        anchors.margins: 10
+        width: 26
+        height: 26
+        radius: 13
+        color: "#dc14161d"
+        border.width: 1
+        border.color: "#33ffffff"
         visible: card.video && card.width >= 70
 
         Text {
@@ -95,15 +119,16 @@ Rectangle {
 
             anchors.centerIn: parent
             color: "white"
+            font.pixelSize: 10
             text: "▶"
         }
     }
     Rectangle {
         anchors.fill: parent
-        color: Qt.rgba(0.03, 0.04, 0.06, (1 - card.selectedAmount) * (card.hovered ? 0.04 : 0.13))
+        color: Qt.rgba(0.03, 0.04, 0.06, (1 - card.selectedAmount) * (0.16 - 0.12 * card.hoverAmount))
         radius: card.radius
-        border.width: Math.min(1.5, card.width * 0.025)
-        border.color: Qt.rgba(0.93, 0.96, 1, 0.18 + 0.48 * card.selectedAmount + 0.18 * (card.hovered ? 1 - card.selectedAmount : 0))
+        border.width: card.selectedAmount > 0.5 ? 2 : 1
+        border.color: Qt.rgba(0.96, 0.97, 1, 0.14 + 0.74 * card.selectedAmount + 0.2 * card.hoverAmount * (1 - card.selectedAmount))
     }
     Rectangle {
         id: badge
@@ -112,12 +137,14 @@ Rectangle {
         readonly property color accent: "#ff6588"
         anchors.top: parent.top
         anchors.right: parent.right
-        anchors.margins: 9
+        anchors.margins: 10
         visible: card.favorite || pulse.running
-        radius: 5
-        color: "#d216181e"
+        radius: 13
+        color: "#dc14161d"
+        border.width: 1
+        border.color: "#33ffffff"
         width: 26
-        height: 23
+        height: 26
         opacity: breaking && pulse.running ? Math.min(1, (1 - progress) * 4) : 1
 
         NumberAnimation {
