@@ -292,7 +292,7 @@ Item {
             hovered: pointer.containsMouse && !slide.running
             favorite: carousel.favorites.includes(path)
             imagePath: path
-            opacity: Math.max(0, 1 - Math.max(edgeDistance, loopEdgeDistance))
+            opacity: Math.max(0, 1 - Math.max(edgeDistance, loopEdgeDistance)) * (hovered ? 1 : 0.58 + 0.42 * emphasis)
             readonly property real loopEdgeDistance: carousel.loop
                 ? Math.max(-offset - Math.floor((carousel.wallpapers.length - 1) / 2),
                            offset - Math.floor(carousel.wallpapers.length / 2))
