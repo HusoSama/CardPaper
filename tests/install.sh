@@ -35,6 +35,9 @@ rm "$HOME/.local/bin/cardpaper"
 "$repo/scripts/install.sh"
 [ "$(cd / && cardpaper --version)" = "CardPaper $(cat "$repo/VERSION")" ]
 [ -f "$XDG_DATA_HOME/cardpaper/backends/AwwwQuery.js" ]
+for file in "$repo"/components/*.qml; do
+    [ -f "$XDG_DATA_HOME/cardpaper/components/$(basename "$file")" ]
+done
 grep -qx 'user settings' "$XDG_CONFIG_HOME/cardpaper/cardpaper.conf"
 
 if WAYLAND_DISPLAY= cardpaper > "$work/error" 2>&1; then
