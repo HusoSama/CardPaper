@@ -21,6 +21,8 @@ Rectangle {
 
     property bool favorite: false
     property bool hovered: false
+    property real hoverAmount: hovered ? 1 : 0
+    Behavior on hoverAmount { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
     readonly property int imageStatus: posterFailed ? Image.Error : thumbnail.status
     readonly property string containerFormat: Media.videoFormat(imagePath)
     readonly property bool video: containerFormat !== ""
@@ -35,15 +37,15 @@ Rectangle {
     height: cardHeight
     radius: cardRadius
     rotation: cardRotation
-    scale: 1 + selectedAmount * (selectedScale - 1)
+    scale: (1 + selectedAmount * (selectedScale - 1)) * (1 + 0.02 * hoverAmount * (1 - selectedAmount))
     width: cardWidth
     z: selectedAmount
 
     Rectangle {
         anchors.fill: parent
-        anchors.bottomMargin: -Math.min(8, card.height * 0.03)
+        anchors.bottomMargin: -Math.min(8, card.height * 0.03) - 2 * card.hoverAmount
         radius: card.radius
-        color: Qt.rgba(0, 0, 0, 0.26 + 0.24 * card.selectedAmount)
+        color: Qt.rgba(0, 0, 0, 0.26 + 0.24 * card.selectedAmount + 0.1 * card.hoverAmount)
         z: -1
     }
     Rectangle {
@@ -123,10 +125,10 @@ Rectangle {
     }
     Rectangle {
         anchors.fill: parent
-        color: Qt.rgba(0.03, 0.04, 0.06, (1 - card.selectedAmount) * (card.hovered ? 0.04 : 0.16))
+        color: Qt.rgba(0.03, 0.04, 0.06, (1 - card.selectedAmount) * (0.16 - 0.12 * card.hoverAmount))
         radius: card.radius
         border.width: card.selectedAmount > 0.5 ? 2 : 1
-        border.color: Qt.rgba(0.96, 0.97, 1, 0.14 + 0.74 * card.selectedAmount + 0.2 * (card.hovered ? 1 - card.selectedAmount : 0))
+        border.color: Qt.rgba(0.96, 0.97, 1, 0.14 + 0.74 * card.selectedAmount + 0.2 * card.hoverAmount * (1 - card.selectedAmount))
     }
     Rectangle {
         id: badge

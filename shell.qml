@@ -166,6 +166,17 @@ ShellRoot {
                 color: "#d912141b"
                 border.width: 1
                 border.color: "#2effffff"
+                opacity: 0
+                transform: Translate {
+                    id: headingSlide
+                    y: -8
+                    Behavior on y { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+                }
+                Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+                Component.onCompleted: {
+                    heading.opacity = 1;
+                    headingSlide.y = 0;
+                }
 
                 Row {
                     id: headingRow
@@ -289,9 +300,33 @@ ShellRoot {
                 }
             }
             Rectangle {
+                id: applyOverlay
+
+                anchors.centerIn: parent
+                width: 62
+                height: 62
+                radius: 31
+                color: "#e612141b"
+                border.width: 1
+                border.color: "#3dffffff"
+                visible: selectionDetails.busyClosing
+                opacity: visible ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+
+                Spinner {
+                    anchors.centerIn: parent
+                    width: 24
+                    height: 24
+                    strokeWidth: 2.2
+                    color: "#f6f7fb"
+                }
+            }
+            Rectangle {
                 id: selectionDetails
 
-                readonly property string message: carousel.cancelling ? "Restoring wallpaper…" : (root.backendMessage || wallpaperService.scanMessage || carousel.selectionMessage || (!carousel.wallpapers.length ? "Collection is empty" : ""))
+                readonly property bool busyClosing: carousel.closing && wallpaperService.applying
+                readonly property bool showSpinner: busyClosing || wallpaperService.applying
+                readonly property string message: carousel.cancelling ? "Restoring wallpaper…" : (carousel.closing ? "Applying wallpaper…" : (root.backendMessage || wallpaperService.scanMessage || carousel.selectionMessage || (!carousel.wallpapers.length ? "Collection is empty" : "")))
                 readonly property string fileName: carousel.selectedPath.split("/").pop() || ""
                 readonly property bool hasFile: message === "" && fileName !== ""
                 readonly property bool isVideo: hasFile && Media.videoFormat(carousel.selectedPath) !== ""
@@ -323,6 +358,13 @@ ShellRoot {
                 border.width: 1
                 radius: 16
                 visible: parent.height >= 150 && (message !== "" || fileName !== "")
+                opacity: visible ? 1 : 0
+                transform: Translate {
+                    id: detailsSlide
+                    y: selectionDetails.visible ? 0 : 8
+                    Behavior on y { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                }
+                Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
                 Column {
                     id: details
@@ -335,6 +377,14 @@ ShellRoot {
                         anchors.horizontalCenter: parent.horizontalCenter
                         spacing: 9
 
+                        Spinner {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: selectionDetails.showSpinner
+                            width: 13
+                            height: 13
+                            strokeWidth: 1.6
+                            color: "#f6f7fb"
+                        }
                         Rectangle {
                             anchors.verticalCenter: parent.verticalCenter
                             visible: selectionDetails.hasFile
